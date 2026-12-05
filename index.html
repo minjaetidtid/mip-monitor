@@ -387,9 +387,9 @@ function renderOverview(D){
      <div class="big">${num("ov:avg",avgU)}<small>%</small></div>
      <div class="note">GPU ${all.length}장 평균 · 최고 ${all.length?Math.max(...all.map(g=>g.u)).toFixed(0):0}% · 최근 6시간</div>${spark(labSpark(D),300,30)}</div></div>
    <div class="card hero"><div style="width:100%"><div class="label">NAS · RAID 5</div>
-     <div class="big">${num("ov:nas",D.nasSize/1e12,1)}<small>TB</small></div>
-     <div class="note">${human(D.nasUsed)} 사용 · ${D.raid>=100?"✓ RAID 정상":`동기화 ${D.raid.toFixed(0)}%`}</div>
-     <div class="prog acc"><i ${wbar("ov:raid",D.raid>=100?(D.nasUsed/D.nasSize*100):D.raid)}></i></div></div></div></div>`;
+     <div class="big">${D.nasUsed>=1e12?num("ov:nasu",D.nasUsed/1e12,1)+"<small>TB</small>":num("ov:nasu",D.nasUsed/1e9,0)+"<small>GB</small>"}<small style="margin-left:6px">/ ${(D.nasSize/1e12).toFixed(1)} TB</small></div>
+     <div class="note">전체 ${(D.nasSize/1e12).toFixed(1)} TB 중 ${(D.nasUsed/D.nasSize*100).toFixed(D.nasUsed/D.nasSize<0.01?2:1)}% 사용 · 남은 ${human(D.nasSize-D.nasUsed)}</div>
+     <div class="prog acc"><i ${wbar("ov:nasbar",Math.max(D.nasUsed/D.nasSize*100,D.nasUsed>0?0.6:0))}></i></div></div></div></div>`;
   h+=`<div class="section">서버 <span class="hint">카드를 누르면 상세 화면</span>
     <span class="legend right"><span>GPU 사용률 0%<span class="grad" style="background:linear-gradient(90deg,${seq(0)},${seq(100)})"></span>100%</span>
     <span><span class="sw" style="background:${css("--idle")}"></span>대기</span><span>칸 숫자 = GPU 번호 · 칸 아래 막대 = 메모리</span></span></div><div class="grid4">`;
