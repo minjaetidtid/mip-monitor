@@ -13,7 +13,7 @@
   --bg:#F5F5F7; --card:#FFFFFF; --text:#1D1D1F; --text2:#6E6E73; --text3:#86868B;
   --track:#EDEDF0; --sep:rgba(0,0,0,.07); --grid:rgba(0,0,0,.06); --accent:#0071E3; --accentSoft:rgba(0,113,227,.10);
   --good:#28A745; --warn:#C93400; --crit:#D70015; --critBg:rgba(255,59,48,.10);
-  --s1:#257de0; --s2:#f47230; --s3:#00b894;
+  --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
   --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
   --idle:#E8E8ED; --idleText:#86868B; --chip:#F0F0F3; --tip:rgba(255,255,255,.96);
   --seqLo:#CFE3FA; --seqHi:#0071E3;
@@ -24,7 +24,7 @@
     --bg:#000000; --card:#1C1C1E; --text:#F5F5F7; --text2:#A1A1A6; --text3:#8E8E93;
     --track:#2C2C2E; --sep:rgba(255,255,255,.08); --grid:rgba(255,255,255,.07); --accent:#0A84FF; --accentSoft:rgba(10,132,255,.18);
     --good:#30D158; --warn:#FF9F0A; --crit:#FF453A; --critBg:rgba(255,69,58,.14);
-    --s1:#338ced; --s2:#e76624; --s3:#00a888;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
     --shadow:none; --idle:#2C2C2E; --idleText:#8E8E93; --chip:#2C2C2E; --tip:rgba(44,44,46,.96);
     --seqLo:#1E3A5F; --seqHi:#0A84FF;
   }
@@ -34,7 +34,7 @@
   --bg:#000000; --card:#1C1C1E; --text:#F5F5F7; --text2:#A1A1A6; --text3:#8E8E93;
   --track:#2C2C2E; --sep:rgba(255,255,255,.08); --grid:rgba(255,255,255,.07); --accent:#0A84FF; --accentSoft:rgba(10,132,255,.18);
   --good:#30D158; --warn:#FF9F0A; --crit:#FF453A; --critBg:rgba(255,69,58,.14);
-  --s1:#338ced; --s2:#e76624; --s3:#00a888;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
   --shadow:none; --idle:#2C2C2E; --idleText:#8E8E93; --chip:#2C2C2E; --tip:rgba(44,44,46,.96);
   --seqLo:#1E3A5F; --seqHi:#0A84FF;
 }
@@ -201,6 +201,22 @@ circle[data-ring]{transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
 .gring>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .gpu h4 .badge{margin-left:8px;vertical-align:2px}
 @media (max-width:700px){.topbar{margin:-20px -16px 12px;padding:10px 16px}}
+.topo text{font-family:inherit}
+.topow{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media (max-width:900px){.topow svg{min-width:820px}}
+.topo .flow{animation:flow 1.6s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+.nett td,.nett th{white-space:nowrap}
+.nett .nsw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.ports{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px;margin-top:14px}
+.port{border:1.5px solid var(--sep);border-radius:10px;padding:8px 4px 7px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;background:var(--card)}
+.port b{font-size:13px}.port .pn{font-size:11px;color:var(--text2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.port .pr{font-size:10px;color:var(--text3);min-height:12px}
+.port .pd{width:8px;height:8px;border-radius:50%;background:var(--track)}
+.port.up{border-color:color-mix(in srgb,var(--good) 45%,transparent)}.port.up .pd{background:var(--good)}
+.port.warn{border-color:var(--warn)}.port.warn .pd{background:var(--warn)}
+@media (max-width:900px){.ports{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.hero .go{font-size:12px;color:var(--accent);font-weight:600;margin-top:6px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .xp .extra{display:none}
 .xp.open .extra{display:grid;animation:rowin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--j,0)*28ms)}
@@ -394,9 +410,9 @@ function renderOverview(D){
   h+=`<div class="grid4">
    <div class="card hero"><div><div class="label">사용 가능한 GPU</div>
      <div class="big">${num("ov:avail",avail)}<small>/ ${total}</small></div><div class="note">${used}장 사용 중${missing?` · <span style="color:${css("--crit")};font-weight:600">✕ ${missing}장 누락</span>`:""}</div></div>${ring(total?used/total:0,96,11,"ov:ring")}</div>
-   <div class="card hero"><div><div class="label">서버</div>
+   <a class="card hero click srv" href="#/net"><div><div class="label">서버</div>
      <div class="big">${num("ov:up",upN)}<small>/ ${D.servers.length}</small></div>
-     <div class="note" style="color:${upN===D.servers.length?css("--good"):css("--crit")};font-weight:600">${upN===D.servers.length?"✓ 모두 응답 중":"✕ 응답 없는 서버 있음"}</div></div></div>
+     <div class="note" style="color:${upN===D.servers.length?css("--good"):css("--crit")};font-weight:600">${upN===D.servers.length?"✓ 모두 응답 중":"✕ 응답 없는 서버 있음"}</div><div class="go">네트워크 보기 ›</div></div></a>
    <div class="card hero"><div style="width:100%"><div class="label">평균 GPU 사용률</div>
      <div class="big">${num("ov:avg",avgU)}<small>%</small></div>
      <div class="note">GPU ${all.length}장 평균 · 최고 ${all.length?Math.max(...all.map(g=>g.u)).toFixed(0):0}% · 최근 6시간</div>${spark(labSpark(D),300,30)}</div></div>
@@ -505,13 +521,117 @@ function renderDetail(D){
   return h;
 }
 
+/* ---------- network ---------- */
+const bps=v=>{v=+v||0;return v>=1e9?(+(v/1e9).toFixed(v>=1e10?0:1))+" Gbps":v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+" Mbps":v>=1e3?(v/1e3).toFixed(0)+" kbps":Math.round(v)+" bps";};
+const NETC={MIV1:"--s1",MIV2:"--s2",MIV3:"--s3",MIV4:"--s4",MIV5:"--s5",MIV6:"--s6",MIV7:"--s7",NAS:"--s8"};
+const niceMax=m=>[1,2,5,10,25,50,100,250,500,1000,2500,5000,10000].find(x=>x>=m)||Math.ceil(m/1000)*1000;
+function alignSeries(list){ // same time axis for every series
+  const T=[...new Set(list.flatMap(s=>s.t))].sort((a,b)=>a-b);
+  return list.map(s=>{const m=new Map(s.t.map((t,i)=>[t,s.v[i]]));return {...s,t:T,v:T.map(t=>m.get(t)??0)};});}
+function topo(D){
+  const L=D.links, sw=D.switch||{}, W=1000, H=330, ny=262, sx=500, sy=158;
+  const nodes=L.map((l,i)=>({...l,x:70+i*(W-140)/(L.length-1)}));
+  const wd=(v,sp)=>1.6+6*Math.min(1,(v||0)/(sp||1e9));
+  const ink=css("--text"), sub=css("--text3"), card=css("--card"), sep=css("--sep"), acc=css("--accent");
+  const box=(x,y,w,h,t,s,c)=>`<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="12" fill="${card}" stroke="${c||sep}" stroke-width="${c?1.6:1}"/>
+    <text x="${x}" y="${y+(s?-3:5)}" text-anchor="middle" font-size="14" font-weight="700" fill="${ink}">${t}</text>${s?`<text x="${x}" y="${y+14}" text-anchor="middle" font-size="11" fill="${sub}">${s}</text>`:""}`;
+  const flow=(d,w,c,on)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" opacity=".9"/>${on?`<path class="flow" d="${d}" fill="none" stroke="${card}" stroke-width="${Math.max(1,w/3)}" stroke-dasharray="2 14" stroke-linecap="round"/>`:""}`;
+  const ul=sw.uplink||{}, ut=(ul.rx||0)+(ul.tx||0);
+  let g=flow(`M250,52 L410,52`,wd(ut,ul.speed),acc,ut>1e6)+flow(`M500,76 L${sx},${sy-23}`,wd(ut,ul.speed),acc,ut>1e6);
+  g+=`<text x="${sx+12}" y="${(76+sy-23)/2+4}" text-anchor="start" font-size="11" fill="${sub}">${sw.ok?`↓ ${bps(ul.rx)} ↑ ${bps(ul.tx)}`:"스위치 연결 대기"}</text>`;
+  nodes.forEach(n=>{const t=n.rx+n.tx, bad=!n.up, warn=n.flap24>0||n.err24>0;
+    const c=bad?css("--crit"):warn?css("--warn"):acc;
+    g+=flow(`M${sx},${sy+22} C${sx},${sy+70} ${n.x},${ny-70} ${n.x},${ny-24}`,bad?1.6:wd(t,n.speed),c,!bad&&t>1e6);});
+  const n7=nodes.find(n=>n.name==="MIV7"), nn=nodes.find(n=>n.name==="NAS");
+  if(n7&&nn&&D.direct){const dt=(D.direct.rx||0)+(D.direct.tx||0);
+    g+=`<path d="M${n7.x},${ny+24} C${n7.x},${ny+62} ${nn.x},${ny+62} ${nn.x},${ny+24}" fill="none" stroke="${D.direct.up?css("--s3"):css("--crit")}" stroke-width="${1.6+6*Math.min(1,dt/(D.direct.speed||1e10))}" stroke-dasharray="6 5" stroke-linecap="round"/>
+      <text x="${(n7.x+nn.x)/2}" y="${ny+66}" text-anchor="middle" font-size="11" fill="${sub}">10G 직결 · ${bps(dt)}</text>`;}
+  g+=box(180,52,140,44,"🌐 인터넷")+box(500,52,180,48,"학교 Cisco","1 Gbps 업링크")+box(sx,sy,200,46,"GS724T 스위치",sw.ok?"24포트 · 1 Gbps":"24포트 · SNMP 대기",acc);
+  nodes.forEach(n=>{const warn=!n.up||n.flap24>0||n.err24>0;
+    g+=`<g data-tip="${esc(`<div class="t">${n.name}</div><div class="r"><span>받기</span><span>${bps(n.rx)}</span></div><div class="r"><span>보내기</span><span>${bps(n.tx)}</span></div><div class="r"><span>링크</span><span>${n.up?bps(n.speed):"끊김"}</span></div>${n.port?`<div class="r"><span>스위치 포트</span><span>${n.port}</span></div>`:""}`)}">
+      ${box(n.x,ny,104,46,(warn?"⚠ ":"")+n.name,bps(n.rx+n.tx),!n.up?css("--crit"):warn?css("--warn"):null)}</g>`;});
+  return `<div class="topow"><svg class="topo" viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg></div>
+    <div class="note" style="text-align:center;margin-top:6px">선 굵기 = 지금 흐르는 양 · 흰 점이 흐르면 트래픽 있음 · 주황 = 최근 24시간 안에 링크 끊김·오류</div>`;
+}
+function renderNet(D){
+  const L=D.links, sw=D.switch||{}, ul=sw.uplink||{};
+  const upN=L.filter(l=>l.up).length, slow=L.filter(l=>l.up&&l.speed&&l.speed<1e9);
+  const flaps=L.filter(l=>l.flap24>0), errs=L.filter(l=>l.err24>0);
+  const lats=L.filter(l=>l.lat!=null).map(l=>l.lat), avgLat=lats.length?lats.reduce((a,b)=>a+b,0)/lats.length:0;
+  const losses=L.filter(l=>l.loss!=null).map(l=>l.loss), maxLoss=losses.length?Math.max(...losses):0;
+  const inner=L.reduce((a,l)=>a+l.rx,0), busiest=[...L].sort((a,b)=>(b.rx+b.tx)-(a.rx+a.tx))[0];
+  const issues=(L.length-upN)+flaps.length+slow.length;
+  const now=new Date(D.now*1000);
+  let h=`<div><a class="back" href="#/">‹ MIV Lab</a>
+   <header style="margin-top:14px"><div><div class="titlerow"><h1>네트워크</h1><div class="live chip"><span class="dot"></span><span class="livetxt"></span></div></div>
+   <div class="sub">GS724T 스위치 · 서버 ${L.length-1}대 + NAS · 30초마다 갱신</div></div>
+   <div class="pills"><div class="pill"><span class="dot" style="background:${issues?css("--warn"):css("--good")}"></span>${issues?`⚠ 링크 ${issues}개 주의`:"모든 링크 정상"}</div></div></header></div>`;
+  const ulPct=sw.ok?((ul.rx||0)/(ul.speed||1e9)*100):0;
+  h+=`<div class="grid4">
+   <div class="card hero"><div style="width:100%"><div class="label">외부 회선 · 학교 Cisco</div>
+     ${sw.ok?`<div class="big">${num("net:ul",(ul.rx||0)/1e6,0)}<small>Mbps</small></div>
+     <div class="note">받기 ${bps(ul.rx)} · 보내기 ${bps(ul.tx)} · ${bps(ul.speed)} 중 ${ulPct.toFixed(0)}%</div>
+     <div class="prog acc"><i ${wbar("net:ulbar",Math.max(ulPct,ul.rx>0?0.6:0))}></i></div>`
+     :`<div class="big">–</div><div class="note">스위치 SNMP 연결 준비 중이에요</div>`}</div></div>
+   <div class="card hero"><div style="width:100%"><div class="label">랩 내부 트래픽</div>
+     <div class="big">${inner>=1e9?num("net:in",inner/1e9,1)+"<small>Gbps</small>":num("net:in",inner/1e6,0)+"<small>Mbps</small>"}</div>
+     <div class="note">서버·NAS가 받는 양 합계 · 가장 많은 곳 ${busiest?`${busiest.name} ${bps(busiest.rx+busiest.tx)}`:"–"}</div></div></div>
+   <div class="card hero"><div style="width:100%"><div class="label">링크 상태</div>
+     <div class="big">${num("net:up",upN)}<small>/ ${L.length}</small></div>
+     <div class="note" style="font-weight:600;color:${upN<L.length||flaps.length||slow.length?css("--warn"):css("--good")}">${
+       upN<L.length?`✕ ${L.filter(l=>!l.up).map(l=>l.name).join(", ")} 연결 끊김`:
+       flaps.length?`⚠ ${flaps.map(l=>`${l.name} ${l.flap24}번`).join(", ")} 끊김 (24시간)`:
+       slow.length?`⚠ ${slow.map(l=>`${l.name} ${bps(l.speed)}`).join(", ")}로 연결됨`:"✓ 모두 1 Gbps로 연결"}</div></div></div>
+   <div class="card hero"><div style="width:100%"><div class="label">지연 시간 · NAS 기준</div>
+     <div class="big">${num("net:lat",avgLat,2)}<small>ms</small></div>
+     <div class="note">패킷 손실 ${maxLoss.toFixed(maxLoss&&maxLoss<1?1:0)}% · 외부(1.1.1.1) ${D.ext&&D.ext.lat!=null?D.ext.lat.toFixed(1)+" ms":"–"}</div></div></div></div>`;
+  h+=`<div class="section">연결 구조 <span class="hint">인터넷부터 각 서버까지</span></div><div class="card">${topo(D)}</div>`;
+  const seg=`<span class="seg right">${[["1h","1시간"],["24h","24시간"],["7d","7일"]].map(([k,l])=>`<button data-range="${k}" class="${D.range===k?"on":""}">${l}</button>`).join("")}</span>`;
+  const rl={"1h":"최근 1시간","24h":"최근 24시간","7d":"최근 7일"}[D.range];
+  const order=L.map(l=>l.name).filter(n=>D.stack[n]);
+  const ss=alignSeries(order.map(n=>({...D.stack[n],label:n}))).map(s=>({...s,v:s.v.map(x=>x/1e6),color:css(NETC[s.label])}));
+  const smax=Math.max(1,...ss.flatMap(s=>s.v));
+  h+=`<div class="section">트래픽 <span class="hint">${rl} · 장비마다 받기+보내기 · 서버↔NAS 전송은 양쪽에 모두 보여요</span>${seg}</div>
+   <div class="card"><div class="ctitle"><h3>서버별 트래픽 (Mbps)</h3><div class="leg">${ss.map(s=>`<span><i style="background:${s.color}"></i>${s.label}</span>`).join("")}</div></div>
+    ${chart(ss,{w:1100,h:220,ymax:niceMax(smax),unit:"",fmt:v=>bps(v*1e6)})}</div>`;
+  const us=ul.series||{};
+  if(sw.ok&&us.rx){
+    const u2=alignSeries([us.rx&&{...us.rx,label:"받기"},us.tx&&{...us.tx,label:"보내기"}].filter(Boolean)).map((s,i)=>({...s,v:s.v.map(x=>x/1e6),color:css(i?"--s2":"--s1"),area:!i}));
+    h+=`<div class="card" style="margin-top:16px"><div class="ctitle"><h3>외부 회선 (Mbps) · 한계 ${bps(ul.speed)}</h3><div class="leg"><span><i class="area" style="background:${css("--s1")}"></i>받기</span><span><i style="background:${css("--s2")}"></i>보내기</span></div></div>
+      ${chart(u2,{w:1100,h:180,ymax:(ul.speed||1e9)/1e6,unit:"",fmt:v=>bps(v*1e6)})}</div>`;}
+  h+=`<div class="section">서버별 네트워크 <span class="hint">지금 · 오류와 끊김은 최근 24시간</span></div>
+   <div class="card"><div style="overflow-x:auto"><table class="nett"><thead><tr><th>장비</th><th class="num">스위치 포트</th><th>링크</th><th class="num">받기</th><th class="num">보내기</th><th>링크 사용률</th><th class="num">오류</th><th class="num">끊김</th><th class="num">지연</th></tr></thead><tbody>
+   ${L.map(l=>{const p=Math.max(l.rx,l.tx)/(l.speed||1e9)*100;return `<tr><td><span class="nsw" style="background:${css(NETC[l.name])}"></span><b>${l.name}</b></td><td class="num">${l.port||"–"}</td>
+     <td>${l.up?`<span class="badge ${l.speed>=1e9?"busy":""}">${bps(l.speed)}</span>`:`<span class="badge" style="color:${css("--crit")}">✕ 끊김</span>`}</td>
+     <td class="num">${bps(l.rx)}</td><td class="num">${bps(l.tx)}</td>
+     <td><div class="prog acc" style="margin:0;min-width:90px"><i ${wbar("net:p:"+l.name,Math.max(p,(l.rx+l.tx)>0?0.6:0))}></i></div></td>
+     <td class="num" ${l.err24?`style="color:${css("--warn")};font-weight:600"`:""}>${l.err24?"⚠ "+l.err24:"0"}</td>
+     <td class="num" ${l.flap24?`style="color:${css("--warn")};font-weight:600"`:""}>${l.flap24?"⚠ "+l.flap24+"번":"0"}</td>
+     <td class="num">${l.lat!=null?l.lat.toFixed(2)+" ms":"–"}</td></tr>`;}).join("")}
+   ${D.direct?`<tr><td><b>NAS ↔ MIV7</b> <small style="color:${css("--text3")}">직결</small></td><td class="num">–</td><td>${D.direct.up?`<span class="badge busy">${bps(D.direct.speed)}</span>`:`<span class="badge" style="color:${css("--crit")}">✕ 끊김</span>`}</td>
+     <td class="num">${bps(D.direct.rx)}</td><td class="num">${bps(D.direct.tx)}</td><td><div class="prog acc" style="margin:0;min-width:90px"><i ${wbar("net:p:direct",Math.max(D.direct.rx,D.direct.tx)/(D.direct.speed||1e10)*100)}></i></div></td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>`:""}
+   </tbody></table></div></div>`;
+  h+=`<div class="section">스위치 포트 <span class="hint">실제 스위치 앞면과 같은 배치</span></div><div class="card">`;
+  if(sw.ok&&D.ports.length){
+    const P=Object.fromEntries(D.ports.map(p=>[p.n,p])), used=D.ports.filter(p=>p.n<=24&&p.up).length;
+    const tile=n=>{const p=P[n]||{n,up:0}, warn=p.err24>0;
+      return `<div class="port ${p.up?"up":""} ${warn?"warn":""}" data-tip="${esc(`<div class="t">포트 ${n}${p.name?" · "+esc(p.name):""}</div><div class="r"><span>상태</span><span>${p.up?bps(p.speed*1e6):"비어 있음"}</span></div>${p.up?`<div class="r"><span>받기</span><span>${bps(p.rx)}</span></div><div class="r"><span>보내기</span><span>${bps(p.tx)}</span></div><div class="r"><span>오류 (24h)</span><span>${p.err24||0}</span></div>`:""}`)}">
+        <span class="pd"></span><b>${n}</b><span class="pn">${p.up?esc(p.name||"연결됨"):"비어 있음"}</span><span class="pr">${p.up?bps(p.rx+p.tx):""}</span></div>`;};
+    const odd=[...Array(12)].map((_,i)=>tile(2*i+1)).join(""), even=[...Array(12)].map((_,i)=>tile(2*i+2)).join("");
+    h+=`<div class="ctitle"><h3>NETGEAR GS724T</h3><div class="leg"><span>${used} / 24 포트 사용 중${sw.uptime?` · 가동 ${Math.floor(sw.uptime/86400)}일`:""}</span></div></div>
+      <div class="ports">${odd}${even}</div>`;
+  }else h+=`<div class="note">스위치 SNMP 연결을 준비하고 있어요. 연결되면 24개 포트의 상태와 트래픽이 여기에 보여요.</div>`;
+  h+=`</div><div class="foot"><span>네트워크 · ${fmtDT(D.now)} 기준</span></div>`;
+  return h;
+}
+
 /* ---------- routing / refresh ---------- */
 let timer=null;
-const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7])$/);return m?m[1]:null;};
+const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net)$/);return m?m[1]:null;};
 const SB=supabase.createClient("https://ckupdoujxtwtanelkptf.supabase.co","sb_publishable_c9wRocuISy1wb3EoK_QoaQ_byQl8s3A");
 const ROW={"1h":100,"24h":110,"7d":120};
 async function fetchData(host){
-  const id=host?ROW[curRange]+Number(host.slice(3)):100;
+  const id=host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
   const {data,error}=await SB.from("disk_snapshot").select("servers,updated_at").eq("id",id).maybeSingle();
   if(error){ if(/JWT|auth/i.test(error.message)){showLogin();} throw new Error(error.message); }
   if(!data) throw new Error("데이터 없음");
@@ -523,10 +643,10 @@ function paint(host,D,enter){
   for(const k in CH) delete CH[k];
   const v=$("#view");
   v.classList.toggle("enter",enter&&!reduce);
-  v.innerHTML=host?renderDetail(D):renderOverview(D);
+  v.innerHTML=host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
   v.querySelectorAll(".card, .section, header").forEach((c,i)=>c.style.setProperty("--i",Math.min(i,18)));
-  document.title=host?`${host} · MIV Lab`:"MIV Lab";
-  const b=$("#brand"); b.textContent=host?`‹ ${host}`:"MIV Lab"; b.classList.toggle("link",!!host);
+  const hn=host==="net"?"네트워크":host; document.title=host?`${hn} · MIV Lab`:"MIV Lab";
+  const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Lab"; b.classList.toggle("link",!!host);
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{curRange=b.dataset.range;load(true);});
@@ -571,10 +691,10 @@ function runFlip(f,from,to,a0,a1){
   const B=f.fi.animate([{transform:`rotateY(${a0}deg)`},{transform:`rotateY(${(a0+a1)/2}deg) translateZ(-120px)`,offset:.5},{transform:`rotateY(${a1}deg)`}],
     {duration:FLIP_MS,easing:FLIP_EASE,fill:"forwards"});
   return Promise.all([A.finished,B.finished]);}
-function backFace(host,model){return `<h2>${esc(host)}</h2><div class="fm">${esc(model||"")}</div><div class="sp"></div>`;}
+function backFace(host,model){return `<h2>${esc(host==="net"?"네트워크":host)}</h2><div class="fm">${esc(model||"")}</div><div class="sp"></div>`;}
 async function flipOpen(a){
   const host=a.getAttribute("href").slice(2), r=a.getBoundingClientRect();
-  const model=(a.querySelector(".model")?.textContent||"");
+  const model=host==="net"?"GS724T · 서버 7대 + NAS":(a.querySelector(".model")?.textContent||"");
   clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=false;
   const f=makeFlip(r,cloneCard(a),backFace(host,model));
   a.style.visibility="hidden"; $("#view").classList.add("dim");
