@@ -242,6 +242,20 @@ circle[data-ring]{transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
 .lfoot{margin-top:22px;text-align:center;font-size:12px;color:var(--text3)}
 body.locked .wrap{display:none}
 .stale{background:rgba(255,149,0,.14);color:var(--warn);padding:10px 16px;border-radius:12px;font-weight:600;margin-bottom:16px;display:none}
+#flip{position:fixed;z-index:15;perspective:2000px;pointer-events:none}
+#flip .fi{position:absolute;inset:0;transform-style:preserve-3d}
+#flip .ff,#flip .fb{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;overflow:hidden}
+#flip .ff>.card{width:100%;height:100%;margin:0;transform:none!important}
+#flip .fb{transform:rotateY(180deg);background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.06),0 30px 70px rgba(0,0,0,.16);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  -webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px)}
+#flip .fb::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 50% 0%,var(--accentSoft),transparent 70%);opacity:.9}
+#flip .fb h2{position:relative;font-size:52px;font-weight:700;letter-spacing:-.04em}
+#flip .fb .fm{position:relative;white-space:nowrap;color:var(--text2);font-size:16px;font-weight:500}
+#flip .fb .sp{position:relative;margin-top:14px;width:26px;height:26px;border-radius:50%;border:3px solid var(--track);border-top-color:var(--accent);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#view{transition:opacity .28s ease}
+#view.dim{opacity:0}
 </style>
 </head>
 <body>
@@ -521,22 +535,83 @@ function paint(host,D,enter){
 }
 let busy=false;
 async function load(nav){
+  if(FLIP&&!FLIP.ready)return;
   if(busy&&!nav)return; busy=true;
   const host=route();
   try{
-    const D=await fetchData(host);
-    if(host!==route()){busy=false;return;}
-    if(nav&&!reduce&&document.startViewTransition){
+    const useFlip=FLIP&&FLIP.ready&&(FLIP.to||null)===host;
+    const D=await (useFlip?FLIP.pre:fetchData(host));
+    if(host!==route()){busy=false;if(FLIP)flipAbort();return;}
+    if(useFlip){ paint(host,D,true); await flipLand(); }
+    else if(nav&&!reduce&&document.startViewTransition){
       await document.startViewTransition(()=>{paint(host,D,true);scrollTo(0,0);}).updateCallbackDone;
     }else if(nav&&!reduce&&$("#view").innerHTML){
       $("#view").classList.add("leaving"); await new Promise(r=>setTimeout(r,200));
       $("#view").classList.remove("leaving"); paint(host,D,true); scrollTo(0,0);
     }else paint(host,D,nav||!$("#view").innerHTML);
     $("#err").style.display="none";
-  }catch(e){$("#err").textContent="데이터를 불러오지 못했어요 ("+e.message+") · 30초 뒤 다시 시도";$("#err").style.display="block";}
+  }catch(e){flipAbort();$("#err").textContent="데이터를 불러오지 못했어요 ("+e.message+") · 30초 뒤 다시 시도";$("#err").style.display="block";}
   busy=false; clearTimeout(timer); timer=setTimeout(()=>load(false),30000);
 }
-addEventListener("hashchange",()=>{curRange="1h";EXP.cont=EXP.disk=false;load(true);});
+let FLIP=null;
+const FLIP_MS=780, FLIP_EASE="cubic-bezier(.62,0,.22,1)";
+function fullRect(){const w=document.querySelector(".wrap").getBoundingClientRect(),top=Math.min(80,innerHeight*.08);
+  return {left:w.left,top,width:w.width,height:innerHeight-top-Math.min(24,innerHeight*.03)};}
+function makeFlip(rect,frontNode,backHTML){
+  const w=document.createElement("div");w.id="flip";
+  Object.assign(w.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px"});
+  w.innerHTML=`<div class="fi"><div class="ff"></div><div class="fb">${backHTML}</div></div>`;
+  if(frontNode) w.querySelector(".ff").appendChild(frontNode);
+  document.body.appendChild(w); return {w,fi:w.querySelector(".fi"),ff:w.querySelector(".ff")};}
+function cloneCard(a){const c=a.cloneNode(true);c.removeAttribute("style");c.removeAttribute("href");
+  c.querySelectorAll("[style]").forEach(x=>x.style.viewTransitionName="none");return c;}
+function runFlip(f,from,to,a0,a1){
+  const px=r=>({left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px"});
+  const A=f.w.animate([px(from),px(to)],{duration:FLIP_MS,easing:FLIP_EASE,fill:"forwards"});
+  const B=f.fi.animate([{transform:`rotateY(${a0}deg)`},{transform:`rotateY(${(a0+a1)/2}deg) translateZ(-120px)`,offset:.5},{transform:`rotateY(${a1}deg)`}],
+    {duration:FLIP_MS,easing:FLIP_EASE,fill:"forwards"});
+  return Promise.all([A.finished,B.finished]);}
+function backFace(host,model){return `<h2>${esc(host)}</h2><div class="fm">${esc(model||"")}</div><div class="sp"></div>`;}
+async function flipOpen(a){
+  const host=a.getAttribute("href").slice(2), r=a.getBoundingClientRect();
+  const model=(a.querySelector(".model")?.textContent||"");
+  clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=false;
+  const f=makeFlip(r,cloneCard(a),backFace(host,model));
+  a.style.visibility="hidden"; $("#view").classList.add("dim");
+  FLIP={to:host,f,pre:fetchData(host).catch(e=>{throw e;})}; FLIP.pre.catch(()=>{});
+  await runFlip(f,r,fullRect(),0,180);
+  FLIP.ready=true; location.hash="#/"+host;}
+async function flipClose(){
+  const host=route(); if(!host)return;
+  const model=($("#view .sub")?.textContent||"").split("·")[0].trim();
+  clearTimeout(timer);
+  const f=makeFlip(fullRect(),null,backFace(host,model)); f.fi.style.transform="rotateY(180deg)";
+  f.w.animate([{opacity:0},{opacity:1}],{duration:220,easing:"ease",fill:"forwards"});
+  $("#view").classList.add("dim");
+  FLIP={to:null,back:host,f,pre:fetchData(null)}; FLIP.pre.catch(()=>{});
+  await new Promise(r=>setTimeout(r,240));
+  FLIP.ready=true; location.hash="#/";}
+async function flipLand(){
+  const F=FLIP;
+  if(F.to){ // opened a server: reveal detail under the card back
+    scrollTo(0,0); $("#view").classList.remove("dim");
+    await F.f.w.animate([{opacity:1,transform:"scale(1)"},{opacity:0,transform:"scale(1.015)"}],{duration:320,easing:"ease",fill:"forwards"}).finished;
+  }else{ // back to overview: shrink into the server's card while turning to its front
+    const a=document.querySelector(`#view a.srv[href="#/${F.back}"]`);
+    if(a){ const r0=a.getBoundingClientRect(); if(r0.top<60||r0.bottom>innerHeight) scrollTo(0,Math.max(0,scrollY+r0.top-innerHeight/2+r0.height/2));
+      const r=a.getBoundingClientRect(); a.style.visibility="hidden"; F.f.ff.appendChild(cloneCard(a));
+      $("#view").classList.remove("dim"); await runFlip(F.f,fullRect(),r,180,360); a.style.visibility="";
+    }else{ $("#view").classList.remove("dim"); }
+  }
+  F.f.w.remove(); FLIP=null;}
+function flipAbort(){ if(!FLIP)return; FLIP.f.w.remove(); FLIP=null; $("#view").classList.remove("dim");
+  document.querySelectorAll("#view a.srv").forEach(a=>a.style.visibility=""); }
+$("#view").addEventListener("click",e=>{
+  if(reduce||FLIP||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+  const s=e.target.closest("a.srv"); if(s){e.preventDefault();flipOpen(s);return;}
+  const b=e.target.closest("a.back"); if(b&&route()){e.preventDefault();flipClose();}
+});
+addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=false;}load(true);});
 addEventListener("scroll",()=>$("#topbar").classList.toggle("scrolled",scrollY>60),{passive:true});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>load(false));
 function showLogin(){clearTimeout(timer);document.body.classList.add("locked");$("#login").classList.add("show");setTimeout(()=>$("#luser").focus(),50);}
