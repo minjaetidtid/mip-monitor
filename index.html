@@ -131,6 +131,8 @@ h1{font-size:40px;font-weight:700;letter-spacing:-.03em}
 .seg button{border:0;background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:600;padding:6px 14px;border-radius:7px;cursor:pointer}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .users{display:grid;gap:14px;margin-top:6px}
+.urow.uoth{order:99;border-top:1px solid var(--sep);padding-top:14px}
+.urow.uoth .nm small{display:block;font-size:11px;color:var(--text3);font-weight:500}
 .urow{display:grid;grid-template-columns:220px 1fr 120px;gap:16px;align-items:center}
 .urow .nm{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;min-width:0}
 .stack{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;min-width:4px}
@@ -517,16 +519,21 @@ function renderDetail(D){
     ${chart([D.ram&&{...D.ram,color:css("--s1"),area:true,label:"메모리"}],{w:640,h:200})}</div></div>`;
   // disk per user
   const us=D.disk.users.filter(u=>u.home+u.data+u.container>=1e9);
-  const tot=u=>u.home+u.data+u.container, maxU=Math.max(1,...us.map(tot));
+  const tot=u=>u.home+u.data+u.container, O=D.disk.other||{}, okinds=[["images","도커 이미지","--s4"],["volumes","도커 볼륨","--s5"],["rest","시스템·기타","--text3"]].filter(([k])=>O[k]>=1e9),
+    otot=okinds.reduce((a,[k])=>a+O[k],0), maxU=Math.max(1,otot,...us.map(tot));
   const kinds=[["home","홈 폴더","--s1"],["container","컨테이너 내부","--s2"],["data","데이터 디스크","--s3"]].filter(([k])=>us.some(u=>u[k]>0));
   const allSize=D.filesystems.reduce((a,f)=>a+f.size,0);
   h+=`<div class="section">사용자별 디스크 <span class="hint">${D.disk.scanned?`${fmtDT(D.disk.scanned)} 측정 · 2시간마다`:"첫 측정 중…"}</span></div>
    <div class="card xp ${EXP.disk?"open":""}" data-xp="disk"><div class="ctitle"><h3>${D.filesystems.map(f=>`${esc(f.mount)} ${TB(f.size-f.avail)} / ${TB(f.size)} TB`).join(" · ")}</h3>
-    <div class="leg">${kinds.map(([k,l,c])=>`<span><i class="area" style="background:${css(c)}"></i>${l}</span>`).join("")}</div></div>
+    <div class="leg">${[...kinds,...okinds].map(([k,l,c])=>`<span><i class="area" style="background:${css(c)}"></i>${l}</span>`).join("")}</div></div>
     <div class="users">${us.length?us.map((u,i)=>`<div class="urow ${i>=4?"extra":""}" style="--j:${i-4}"><div class="nm">${avatar(u.name)}<span style="overflow:hidden;text-overflow:ellipsis">${esc(ownerName(u.name))}</span></div>
       <div class="stack" ${wbar(`${D.host}:du:${u.name}`,Math.max(.5,tot(u)/maxU*100))} data-tip="${esc(`<div class="t">${esc(u.name)}</div>`+kinds.map(([k,l])=>`<div class="r"><span>${l}</span><span>${human(u[k])}</span></div>`).join(""))}">
         ${kinds.filter(([k])=>u[k]>0).map(([k,,c])=>`<i style="flex:${u[k]};background:${css(c)}"></i>`).join("")}</div>
-      <div class="v">${human(tot(u))}<small>디스크의 ${(tot(u)/allSize*100).toFixed(1)}%</small></div></div>`).join(""):`<div class="note">측정 결과가 아직 없어요</div>`}</div>${moreBtn(us.length-4,"사용자")}</div>`;
+      <div class="v">${human(tot(u))}<small>디스크의 ${(tot(u)/allSize*100).toFixed(1)}%</small></div></div>`).join(""):`<div class="note">측정 결과가 아직 없어요</div>`}
+      ${otot>=1e9?`<div class="urow uoth"><div class="nm"><span class="avatar" style="background:${css("--text3")}">…</span><span>기타<small>사용자 폴더 밖 · 모두 공용</small></span></div>
+      <div class="stack" ${wbar(`${D.host}:du:__other`,Math.max(.5,otot/maxU*100))} data-tip="${esc(`<div class="t">기타 (사용자 폴더 밖)</div>`+okinds.map(([k,l])=>`<div class="r"><span>${l}</span><span>${human(O[k])}</span></div>`).join(""))}">
+        ${okinds.map(([k,,c])=>`<i style="flex:${O[k]};background:${css(c)}"></i>`).join("")}</div>
+      <div class="v">${human(otot)}<small>디스크의 ${(otot/allSize*100).toFixed(1)}%</small></div></div>`:""}</div>${moreBtn(us.length-4,"사용자")}</div>`;
   // containers (top 4, rest expandable)
   const CL=D.containers, TOPN=4;
   h+=`<div class="section">컨테이너 <span class="hint">실행 중 ${CL.length}개 · GPU·CPU 많이 쓰는 순</span></div>
