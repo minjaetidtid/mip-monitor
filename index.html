@@ -284,6 +284,13 @@ circle[data-ring]{transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .xp .extra{display:none}
+.seg.sm button{font-size:11px;padding:3px 9px}
+.ulab{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ulink{display:block;margin-top:14px;font-size:13px;font-weight:600;color:var(--accent);text-decoration:none}
+.utab td{vertical-align:middle}.utab small.sm{display:none;font-size:11px;color:var(--text3)}
+.urate{display:flex;align-items:center;gap:8px}.urate .bar{display:inline-block;width:90px;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.urate .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+@media (max-width:700px){.utab .hm{display:none}.utab small.sm{display:block}.urate .bar{width:48px}.urate{gap:6px}}
 .xp.open .extra{display:grid;animation:rowin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--j,0)*28ms)}
 .xp.open tr.extra{display:table-row}
 @keyframes rowin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
@@ -509,9 +516,17 @@ function renderOverview(D){
      <div class="metrics">${met("CPU",s.cpu)}${met("메모리",s.ram)}${met("디스크",s.disk)}</div>
      <div class="spark"><div class="k"><span>GPU 사용률 · 최근 6시간</span><span>${last.toFixed(0)}%</span></div>${spark(s.spark)}</div></a>`;}).join("");
   const top=D.users.slice(0,7), rest=D.users.length-top.length, maxG=Math.max(1,...D.users.map(u=>u.gpus));
-  h+=`<div class="card"><div class="label">사용자별 GPU · 지금</div>
+  const useg=`<span class="seg sm">${[["now","지금"],["7d","7일"],["30d","30일"]].map(([k,l])=>`<button type="button" data-ucard="${k}" class="${UCARD===k?"on":""}">${l}</button>`).join("")}</span>`;
+  if(UCARD==="now"||!D.usage){
+  h+=`<div class="card"><div class="label ulab">사용자별 GPU ${useg}</div>
      ${D.users.length?`<div class="ulist">${top.map(u=>`<div class="urow2">${avatar(u.owner)}<div class="n">${esc(ownerName(u.owner))}<small>${u.hosts.join(", ")} · ${GiB(u.mem)} GB</small></div><div class="v">${u.gpus}장</div></div>`).join("")}
-     ${rest>0?`<div class="note">외 ${rest}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">지금 GPU를 쓰는 사람이 없어요</div>`}</div></div>`;
+     ${rest>0?`<div class="note">외 ${rest}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">지금 GPU를 쓰는 사람이 없어요</div>`}<a class="ulink" href="#/usage">GPU 사용 기록 ›</a></div></div>`;
+  }else{
+    const U=usageAgg(D.usage,UCARD), tp=U.people.slice(0,5);
+    h+=`<div class="card"><div class="label ulab">사용자별 GPU ${useg}</div>
+     ${tp.length?`<div class="ulist">${tp.map(u=>`<div class="urow2">${uAvatar(U,u.p)}<div class="n">${esc(ownerName(u.p))}<small>${u.hosts.slice(0,2).join(", ")} · 실사용 ${u.held?Math.round(u.active/u.held*100):0}%</small></div><div class="v">${fmtH(u.held)}<small>GPU·시간</small></div></div>`).join("")}
+     ${U.people.length>5?`<div class="note">외 ${U.people.length-5}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">아직 기록이 없어요</div>`}<a class="ulink" href="#/usage">GPU 사용 기록 ›</a></div></div>`;
+  }
   h+=`<div class="foot"><a href="#/specs">사양 확인 ›</a><span>MIV Server Monitor · NAS</span></div>`;
   return h;
 }
@@ -596,9 +611,83 @@ function renderSpecs(D){
   return h;
 }
 
+/* ---------- GPU usage history ---------- */
+let UPER="7d", UCARD="now";
+const fmtH=v=>!v?"0":v>=100?Math.round(v).toLocaleString():v>=10?v.toFixed(0):v.toFixed(1);
+const dayLbl=t=>{const d=new Date((t+32400)*1000);return `${d.getUTCMonth()+1}/${d.getUTCDate()}`;};
+const hourLbl=t=>`${new Date((t+32400)*1000).getUTCHours()}시`;
+function usageAgg(U,per){
+  const today=U.days.length?U.days[U.days.length-1].t:0, n={"today":1,"7d":7,"30d":30,"90d":90}[per]||7;
+  const days=U.days.slice(-n);
+  const byT={};days.forEach(d=>byT[d.t]=d);
+  const buckets=per==="today"?U.hours.filter(h=>h.t>=today).map(h=>({t:h.t,lbl:hourLbl(h.t),by:h.by})):Array.from({length:n},(_,i)=>{const t=today-(n-1-i)*86400;return {t,lbl:dayLbl(t),by:(byT[t]||{}).by||{}};});
+  const P={};
+  days.forEach(d=>Object.entries(d.by).forEach(([p,[h,a,hs]])=>{const e=P[p]||(P[p]={p,held:0,active:0,hs:{}});e.held+=h;e.active+=a;for(const k in hs)e.hs[k]=(e.hs[k]||0)+hs[k];}));
+  const people=Object.values(P).filter(e=>e.held>=0.05).sort((a,b)=>b.held-a.held);
+  people.forEach(e=>{e.hosts=Object.entries(e.hs).filter(([,v])=>v>=0.05).sort((a,b)=>b[1]-a[1]).map(([k])=>k);e.trend=buckets.map(b=>(b.by[e.p]||[0])[0]);});
+  // stable colors: avatar colour first, next free one on collision; top 6 named, the rest "기타"
+  const col={}, used=new Set();
+  people.slice(0,6).forEach(e=>{let c=e.p==="unknown"?css("--text3"):avc(e.p);if(used.has(c)){c=AVC.find(x=>!used.has(x))||c;}used.add(c);col[e.p]=c;});
+  const hours=days.reduce((a,d)=>a+d.hours,0), cap=days.reduce((a,d)=>a+d.gpus*d.hours,0);
+  return {days,buckets,people,col,per,
+    held:people.reduce((a,e)=>a+e.held,0), active:people.reduce((a,e)=>a+e.active,0), cap,
+    busy:hours?days.reduce((a,d)=>a+d.busy*d.hours,0)/hours:0, peak:Math.max(0,...days.map(d=>d.peak)),
+    gpus:days.length?days[days.length-1].gpus:0,
+    perDay:days.length?days.reduce((a,d)=>a+Object.values(d.by).filter(v=>v[0]>=0.05).length,0)/days.length:0};
+}
+const uAvatar=(U,p)=>p==="unknown"?avatar("unknown"):`<span class="avatar" style="background:${U.col[p]||avc(p)}">${esc(p[0].toUpperCase())}</span>`;
+function usageChart(U){
+  const mob=matchMedia("(max-width:700px)").matches, W=mob?340:980, H=mob?210:280, L=mob?34:44, B=24, T=18, pw=W-L-8, ph=H-B-T;
+  const B_=U.buckets; if(!B_.length) return `<div class="note">아직 기록이 없어요</div>`;
+  const named=U.people.slice(0,6).map(e=>e.p), other="__other";
+  const stacks=B_.map(b=>{const segs=named.map(p=>[p,(b.by[p]||[0])[0]]);segs.push([other,Object.entries(b.by).filter(([p])=>!named.includes(p)).reduce((a,[,v])=>a+v[0],0)]);return segs;});
+  const capB=U.per==="today"?U.gpus:U.gpus*24, maxS=Math.max(...stacks.map(s=>s.reduce((a,[,v])=>a+v,0)));
+  const nice=v=>{const e=Math.pow(10,Math.floor(Math.log10(v||1))),m=v/e;return (m<=1?1:m<=2?2:m<=5?5:10)*e;};
+  const ymax=nice(Math.max(maxS,0.1)*1.1), y=v=>T+ph-v/ymax*ph, step=pw/B_.length, bw=Math.max(3,Math.min(mob?16:34,step*.62));
+  const every=Math.ceil(B_.length/(mob?7:14));
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible">`;
+  for(let k=0;k<=4;k++){const v=ymax/4*k;g+=`<line x1="${L}" x2="${W-8}" y1="${y(v)}" y2="${y(v)}" stroke="${css("--grid")}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="${css("--text3")}">${v%1?v.toFixed(1):v.toLocaleString()}</text>`;}
+  if(capB<=ymax) g+=`<line x1="${L}" x2="${W-8}" y1="${y(capB)}" y2="${y(capB)}" stroke="${css("--text3")}" stroke-dasharray="4 4"/><text x="${W-8}" y="${y(capB)-6}" text-anchor="end" font-size="11" fill="${css("--text2")}">전체 ${U.gpus}장${U.per==="today"?"":" × 24시간"} = ${fmtH(capB)}</text>`;
+  B_.forEach((b,i)=>{const cx=L+step*(i+.5);let acc=0;const segs=stacks[i].filter(([,v])=>v>0), last=segs.length-1;
+    segs.forEach(([p,v],k)=>{const y0=y(acc),y1=y(acc+v);acc+=v;const hgt=Math.max(0,y0-y1-(k?2:0));
+      g+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${hgt.toFixed(1)}" rx="${k===last?Math.min(4,bw/3):0}" fill="${p===other?css("--text3"):U.col[p]}"/>`;});
+    const tip=`<div class="t">${U.per==="today"?hourLbl(b.t)+" ~ "+hourLbl(b.t+3600):dayLbl(b.t)}</div>`+segs.slice().reverse().map(([p,v])=>`<div class="r"><span><i style="background:${p===other?css("--text3"):U.col[p]}"></i>${p===other?"기타":esc(ownerName(p))}</span><span>${fmtH(v)} GPU·시간</span></div>`).join("")+(segs.length?"":`<div class="r"><span>사용 없음</span></div>`);
+    g+=`<rect x="${(L+step*i).toFixed(1)}" y="${T}" width="${step.toFixed(1)}" height="${ph}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    if(i%every===0||i===B_.length-1&&B_.length<=every) g+=`<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="11" fill="${css("--text3")}">${b.lbl}</text>`;});
+  g+=`</svg>`;
+  const leg=named.map(p=>`<span><i style="background:${U.col[p]}"></i>${esc(ownerName(p))}</span>`).join("")+(U.people.length>6?`<span><i style="background:${css("--text3")}"></i>기타 ${U.people.length-6}명</span>`:"");
+  return g+(named.length?`<div class="leg" style="margin-top:10px">${leg}</div>`:"");
+}
+function trendSvg(v,c){if(v.length<2)return "";const m=Math.max(...v,0.01),w=84,h=22;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${v.map((a,i)=>`${(2+i*(w-4)/(v.length-1)).toFixed(1)},${(h-2-a/m*(h-5)).toFixed(1)}`).join(" ")}"/></svg>`;}
+function renderUsage(D){
+  const U=usageAgg(D,UPER), lbl={"today":"오늘","7d":"최근 7일","30d":"최근 30일","90d":"최근 90일"}[UPER];
+  const seg=`<span class="seg right">${[["today","오늘"],["7d","7일"],["30d","30일"],["90d","90일"]].map(([k,l])=>`<button type="button" data-uper="${k}" class="${UPER===k?"on":""}">${l}</button>`).join("")}</span>`;
+  const kpi=(k,v,u,n)=>`<div class="card"><div class="label">${k}</div><div class="big mid">${v}<small>${u}</small></div><div class="note">${n}</div></div>`;
+  let h=`<div><a class="back" href="#/">‹ MIV Server Monitor</a>
+   <header style="margin-top:14px"><div><div class="titlerow"><h1>GPU 사용 기록</h1></div>
+   <div class="sub">사람별 점유·실사용 GPU 시간 · 5분마다 갱신 · 기록 시작 ${fmtDT(D.since)}</div></div></header></div>
+   <div class="section">${lbl} ${seg}</div>
+   <div class="grid4 kpi">
+    ${kpi("점유 GPU·시간",fmtH(U.held),"시간",U.cap?`전체 용량 ${fmtH(U.cap)}시간의 ${Math.round(U.held/U.cap*100)}%`:"")}
+    ${kpi("실사용 비율",U.held?Math.round(U.active/U.held*100):0,"%","점유 중 GPU 사용률 10% 넘은 시간")}
+    ${kpi("사용한 사람",U.people.length,"명",UPER==="today"?"오늘 GPU를 쓴 사람":`하루 평균 ${U.perDay.toFixed(1)}명`)}
+    ${kpi("평균 사용 중",U.busy.toFixed(1),`/ ${U.gpus}장`,`가장 많을 때 ${U.peak}장`)}</div>
+   <div class="section">${UPER==="today"?"시간별":"날짜별"} 점유 GPU·시간 <span class="hint">사람별로 쌓은 막대 · 막대에 올리면 자세히</span></div>
+   <div class="card">${usageChart(U)}</div>
+   <div class="card xp ${EXP.use?"open":""}" data-xp="use" style="margin-top:18px"><h3 style="margin-bottom:6px">사람별</h3>
+   ${U.people.length?`<div class="tscroll"><table class="utab"><thead><tr><th>사람</th><th class="hm">주 사용 서버</th><th class="num">점유 GPU·시간</th><th>실사용 비율</th><th class="hm">${UPER==="today"?"시간별":"날짜별"} 추이</th></tr></thead><tbody>
+   ${U.people.map((e,i)=>{const r=e.held?Math.round(e.active/e.held*100):0, c=U.col[e.p]||css("--text3");
+     return `<tr class="${i>=5?"extra":""}" style="--j:${i-5}"><td><div class="who" style="margin:0">${uAvatar(U,e.p)}<span>${esc(ownerName(e.p))}<small class="sm">${e.hosts.slice(0,2).join(" · ")}</small></span></div></td><td class="hm">${e.hosts.slice(0,3).join(" · ")}</td>
+      <td class="num"><b>${fmtH(e.held)}</b></td><td><div class="urate"><span class="bar"><i style="width:${r}%"></i></span><span>${r}%</span></div></td><td class="hm">${trendSvg(e.trend,c)}</td></tr>`;}).join("")}
+   </tbody></table></div>${moreBtn(U.people.length-5,"사람")}`:`<div class="note">이 기간에 GPU를 쓴 사람이 없어요</div>`}</div>
+   <div class="foot"><span>GPU 사용 기록 · ${fmtDT(D.now)} 기준</span></div>`;
+  return h;
+}
+
 /* ---------- server detail ---------- */
 let curRange="1h";
-const EXP={cont:false,disk:false,ev:false};
+const EXP={cont:false,disk:false,ev:false,use:false};
 const moreBtn=(n,unit)=>n>0?`<button class="more" type="button"><span class="mo">${unit} ${n}개 더 보기</span><span class="mc">접기</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:"";
 function renderDetail(D){
   const cpuNow=["user","system","iowait"].reduce((a,m)=>{const s=D.cpu[m];return a+(s&&s.v.length?s.v[s.v.length-1]:0)},0);
@@ -804,29 +893,32 @@ function renderNet(D){
 
 /* ---------- routing / refresh ---------- */
 let timer=null;
-const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net|specs)$/);return m?m[1]:null;};
+const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net|specs|usage)$/);return m?m[1]:null;};
 const SB=supabase.createClient("https://ckupdoujxtwtanelkptf.supabase.co","sb_publishable_c9wRocuISy1wb3EoK_QoaQ_byQl8s3A");
 const ROW={"1h":100,"24h":110,"7d":120};
 async function fetchData(host){
-  const id=host==="specs"?140:host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
+  const id=host==="usage"?150:host==="specs"?140:host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
   const {data,error}=await SB.from("disk_snapshot").select("servers,updated_at").eq("id",id).maybeSingle();
   if(error){ if(/JWT|auth/i.test(error.message)){showLogin();} throw new Error(error.message); }
   if(!data) throw new Error("데이터 없음");
   const age=(Date.now()-Date.parse(data.updated_at))/1000, st=$("#stale");
-  const lim=curRange==="7d"&&host?2400:curRange==="24h"&&host?600:180;
+  const lim=host==="usage"?900:curRange==="7d"&&host?2400:curRange==="24h"&&host?600:180;
   if(age>lim){st.textContent=`⚠ 최근 ${Math.round(age/60)}분 동안 NAS에서 새 데이터가 오지 않았어요 (마지막: ${fmtDT(Date.parse(data.updated_at)/1000)})`;st.style.display="block";} else st.style.display="none";
+  if(!host&&UCARD!=="now"){const r=await SB.from("disk_snapshot").select("servers").eq("id",150).maybeSingle();if(r.data)data.servers.usage=r.data.servers;}
   return data.servers;}
 function paint(host,D,enter){
   for(const k in CH) delete CH[k];
   const v=$("#view");
   v.classList.toggle("enter",enter&&!reduce);
-  v.innerHTML=host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
+  v.innerHTML=host==='usage'?renderUsage(D):host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
   v.querySelectorAll(".card, .section, header").forEach((c,i)=>c.style.setProperty("--i",Math.min(i,18)));
-  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host; document.title=host?`${hn} · MIV Server Monitor`:"MIV Server Monitor";
+  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host==="usage"?"GPU 사용 기록":host; document.title=host?`${hn} · MIV Server Monitor`:"MIV Server Monitor";
   const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Server Monitor"; b.classList.toggle("link",!!host);
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{curRange=b.dataset.range;load(true);});
+  document.querySelectorAll("[data-uper]").forEach(b=>b.onclick=()=>{UPER=b.dataset.uper;EXP.use=false;paint(host,D,false);});
+  document.querySelectorAll("[data-ucard]").forEach(b=>b.onclick=()=>{UCARD=b.dataset.ucard;load(false);});
   document.querySelectorAll(".xp .more").forEach(b=>b.onclick=()=>{const c=b.closest(".xp"),k=c.dataset.xp;EXP[k]=!EXP[k];c.classList.toggle("open",EXP[k]);
     if(EXP[k]) c.querySelectorAll("[data-w]").forEach(el=>{el.style.width=el.dataset.w+"%";});});
 }
@@ -873,7 +965,7 @@ function backFace(host,model){return `<h2>${esc(host==="net"?"네트워크":host
 async function flipOpen(a){
   const host=a.getAttribute("href").slice(2), r=a.getBoundingClientRect();
   const model=host==="net"?"GS724T · 서버 7대 + NAS":(a.querySelector(".model")?.textContent||"");
-  clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=EXP.ev=false;
+  clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=EXP.ev=EXP.use=false;
   const f=makeFlip(r,cloneCard(a),backFace(host,model));
   a.style.visibility="hidden"; $("#view").classList.add("dim");
   FLIP={to:host,f,pre:fetchData(host).catch(e=>{throw e;})}; FLIP.pre.catch(()=>{});
@@ -909,7 +1001,7 @@ $("#view").addEventListener("click",e=>{
   const s=e.target.closest("a.srv"); if(s){e.preventDefault();flipOpen(s);return;}
   const b=e.target.closest("a.back"); if(b&&route()){e.preventDefault();flipClose();}
 });
-addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=EXP.ev=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=EXP.ev=false;}load(true);});
+addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}load(true);});
 addEventListener("scroll",()=>$("#topbar").classList.toggle("scrolled",scrollY>60),{passive:true});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>load(false));
 function showLogin(){clearTimeout(timer);document.body.classList.add("locked");$("#login").classList.add("show");setTimeout(()=>$("#luser").focus(),50);}
