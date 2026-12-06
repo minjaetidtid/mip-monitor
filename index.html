@@ -234,6 +234,54 @@ circle[data-ring]{transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1)}
   table.nett th:nth-child(6),table.nett td:nth-child(6){display:none}
   .port{padding:7px 2px 6px}.port .pn{white-space:normal;word-break:keep-all;line-height:1.15;font-size:10px}
 }
+/* ---------- specs page ---------- */
+.spec{width:100%;border-collapse:collapse;font-size:14px}
+.spec th{white-space:nowrap}
+.spec td{padding:14px 10px;vertical-align:top;white-space:nowrap}
+.spec td small{display:block;color:var(--text3);font-size:12px;margin-top:3px;font-weight:500}
+.spec .hn{font-size:16px;font-weight:700}
+.diff{color:var(--warn);font-weight:600}
+.scards{display:none}
+.kv{display:grid;grid-template-columns:96px 1fr;gap:8px 14px;font-size:14px;margin-top:12px}
+.kv dt{color:var(--text3);font-weight:600}.kv dd{margin:0;font-weight:500;min-width:0}
+.kv dd small{color:var(--text3);font-size:12px}
+.rack .rk{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rack .rk h3{font-size:18px}
+.rack .rows{display:grid;gap:10px;margin-top:14px}
+.rack .rr{display:grid;grid-template-columns:56px 1fr 74px 84px;gap:10px;align-items:center;font-size:14px}
+.rack .rr b{font-weight:700}.rack .rr .num{text-align:right;font-variant-numeric:tabular-nums}
+.rack .rr .num small{display:block;font-size:11px;color:var(--text3);font-weight:500}
+.psu{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.psu i{width:9px;height:9px;border-radius:50%;background:var(--good)}
+.psu i.off{background:transparent;border:1.5px solid var(--text3)}
+.psu span{font-size:11px;color:var(--text3);margin-left:4px}
+.rbar{height:10px;border-radius:5px;background:var(--track);overflow:hidden;position:relative;margin-top:10px}
+.rbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.rbar>i.pk{background:var(--accentSoft);border-right:2px solid var(--accent)}
+.rbar>i.nw{background:var(--accent)}
+.mx{width:100%;border-collapse:collapse;font-size:14px}
+.mx th{text-align:center;padding:0 6px 10px}.mx th:first-child{text-align:left}
+.mx td{padding:6px;text-align:center;vertical-align:middle;line-height:1.25}.mx td:first-child{text-align:left}
+.mx .who{display:flex;align-items:center;gap:10px;font-weight:600}
+.mx .who small{display:block;font-size:11px;color:var(--text3);font-weight:500}
+.dotc{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--accent);vertical-align:middle}
+.dotc.o{background:transparent;border:2px solid var(--accent)}
+.dotn{color:var(--text3);opacity:.6}
+.tl .ev{display:grid;grid-template-columns:110px 12px 1fr;gap:14px;align-items:start;padding:12px 0;border-top:1px solid var(--sep)}
+.tl .ev:first-child{border-top:0}
+.tl .t{font-size:13px;color:var(--text2);font-weight:600;font-variant-numeric:tabular-nums}
+.tl .m{width:10px;height:10px;border-radius:50%;margin-top:4px}
+.tl .d b{font-weight:700}.tl .d small{display:block;color:var(--text3);font-size:12px;margin-top:2px}
+@media (max-width:700px){
+  .spec-wrap{display:none}.scards{display:grid;gap:12px}
+  .scards h3{font-size:18px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .kv{grid-template-columns:78px 1fr;font-size:13px}
+  .rack .rr{grid-template-columns:44px 1fr 64px 70px;gap:6px;font-size:13px}
+  .mx td,.mx th{padding-left:3px;padding-right:3px}
+  .mx .lg,.mx .av,.mx th:last-child,.mx td:last-child,.mx .who small{display:none}
+  .mx .dotc{width:10px;height:10px}
+  .tl .ev{grid-template-columns:76px 10px 1fr;gap:10px}
+}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .xp .extra{display:none}
 .xp.open .extra{display:grid;animation:rowin .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--j,0)*28ms)}
@@ -464,7 +512,80 @@ function renderOverview(D){
   h+=`<div class="card"><div class="label">사용자별 GPU · 지금</div>
      ${D.users.length?`<div class="ulist">${top.map(u=>`<div class="urow2">${avatar(u.owner)}<div class="n">${esc(ownerName(u.owner))}<small>${u.hosts.join(", ")} · ${GiB(u.mem)} GB</small></div><div class="v">${u.gpus}장</div></div>`).join("")}
      ${rest>0?`<div class="note">외 ${rest}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">지금 GPU를 쓰는 사람이 없어요</div>`}</div></div>`;
-  h+=`<div class="foot"><span>MIV Lab 모니터링 · NAS</span></div>`;
+  h+=`<div class="foot"><a href="#/specs">사양 확인 ›</a><span>MIV Lab 모니터링 · NAS</span></div>`;
+  return h;
+}
+
+/* ---------- specs ---------- */
+function renderSpecs(D){
+  const S=D.servers, now=D.now, kW=w=>w==null?"–":(w/1000).toFixed(w>=10000?1:2)+" kW";
+  const days=t=>{const d=Math.floor((now-t)/86400);return d<1?`${Math.max(1,Math.round((now-t)/3600))}시간`:`${d}일`;};
+  const mode=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((x,y)=>y[1]-x[1])[0]?.[0];};
+  const drvM=mode(S.filter(s=>s.driver).map(s=>s.driver.split(".")[0])), dockM=mode(S.map(s=>(s.docker||"").split(".")[0]));
+  const gpuN=S.reduce((a,s)=>a+s.gpuN,0), vram=S.reduce((a,s)=>a+s.gpuN*s.vram,0), thr=S.reduce((a,s)=>a+s.threads,0), ram=S.reduce((a,s)=>a+s.ram,0);
+  const pNow=S.reduce((a,s)=>a+(s.power||0),0), pPk=S.reduce((a,s)=>a+(s.peak||0),0), types=new Set(S.map(s=>s.gpu)).size;
+  const psuOff=S.filter(s=>s.psu.some(p=>!p.ok));
+  const ramT=b=>b>=1e12?(b/1099511627776).toFixed(1)+" TB":Math.round(b/1073741824)+" GB";
+  let h=`<div><a class="back" href="#/">‹ MIV Lab</a>
+   <header style="margin-top:14px"><div><div class="titlerow"><h1>사양 확인</h1></div>
+   <div class="sub">서버 ${S.length}대 · 전원 · NAS · 스위치 · 계정 · 1시간마다 갱신</div></div>
+   <div class="pills"><div class="pill"><span class="dot" style="background:${css("--good")}"></span>드라이버 ${new Set(S.map(s=>s.driver)).size}종 · CUDA ${[...new Set(S.map(s=>s.cuda))].sort().join(", ")}</div></div></header></div>
+  <div class="grid4 kpi" style="margin-top:22px">
+   <div class="card hero"><div><div class="label">GPU</div><div class="big">${gpuN}<small>장</small></div><div class="note">${types}종 · VRAM 합계 ${(vram/1099511627776).toFixed(1)} TB</div></div></div>
+   <div class="card hero"><div><div class="label">CPU</div><div class="big">${thr}<small>스레드</small></div><div class="note">${S.reduce((a,s)=>a+s.cores,0)}코어 · 서버 ${S.length}대 합계</div></div></div>
+   <div class="card hero"><div><div class="label">메모리</div><div class="big">${(ram/1099511627776).toFixed(1)}<small>TB</small></div><div class="note">서버당 ${ramT(Math.min(...S.map(s=>s.ram)))} ~ ${ramT(Math.max(...S.map(s=>s.ram)))}</div></div></div>
+   <div class="card hero"><div><div class="label">전력 · 지금</div><div class="big">${(pNow/1000).toFixed(1)}<small>kW</small></div><div class="note">서버별 최대치 합 ${(pPk/1000).toFixed(1)} kW</div></div></div>
+  </div>`;
+  const fsTxt=s=>s.fs.map(f=>`${f.mount} ${TB(f.size)} TB`).join(" · ");
+  const drv=s=>`<span class="${s.driver.split(".")[0]!==drvM?"diff":""}">${esc(s.driver)}</span><small>CUDA ${esc(s.cuda)}</small>`;
+  const cpuTxt=s=>`${s.sockets>1?s.sockets+" × ":""}${esc(s.cpu.replace("AMD ",""))}`;
+  h+=`<div class="section">서버 <span class="hint">다른 서버와 버전이 다르면 주황색</span></div>
+   <div class="card spec-wrap" style="overflow-x:auto"><table class="spec"><thead><tr><th>서버</th><th>GPU</th><th>CPU · 메모리</th><th>디스크</th><th>OS</th><th>NVIDIA 드라이버</th><th>Docker</th><th>가동</th></tr></thead><tbody>
+   ${S.map(s=>`<tr><td><span class="hn">${s.host}</span><small>${esc(s.model)}</small></td>
+     <td><b>${esc(s.gpu)} × ${s.gpuN}</b><small>${Math.round(s.vram/1073741824)} GB · 합계 ${Math.round(s.gpuN*s.vram/1073741824)} GB</small></td>
+     <td>${cpuTxt(s)}<small>${s.cores}코어 ${s.threads!==s.cores?`· ${s.threads}스레드 `:""}· RAM ${ramT(s.ram)}</small></td>
+     <td>${s.fs.map(f=>`${esc(f.mount)} ${TB(f.size)} TB`).join("<br>")}</td><td>${esc(s.os.replace(" LTS",""))}<small>커널 ${esc(s.kernel.replace("-generic",""))}</small></td>
+     <td>${drv(s)}</td><td><span class="${(s.docker||"").split(".")[0]!==dockM?"diff":""}">${esc(s.docker)}</span></td><td>${days(s.boot)}<small>${fmtDT(s.boot)} 부팅</small></td></tr>`).join("")}
+   </tbody></table></div>
+   <div class="scards">${S.map(s=>`<div class="card"><h3>${s.host}<span class="badge">가동 ${days(s.boot)}</span></h3><dl class="kv">
+     <dt>모델</dt><dd>${esc(s.model)}</dd><dt>GPU</dt><dd>${esc(s.gpu)} × ${s.gpuN} · ${Math.round(s.vram/1073741824)} GB</dd>
+     <dt>CPU</dt><dd>${cpuTxt(s)} · ${s.cores}코어</dd><dt>메모리</dt><dd>${ramT(s.ram)}</dd><dt>디스크</dt><dd>${esc(fsTxt(s))}</dd>
+     <dt>OS</dt><dd>${esc(s.os.replace(" LTS",""))}</dd><dt>드라이버</dt><dd><span class="${s.driver.split(".")[0]!==drvM?"diff":""}">${esc(s.driver)} · CUDA ${esc(s.cuda)}</span></dd><dt>Docker</dt><dd>${esc(s.docker)}</dd></dl></div>`).join("")}</div>`;
+  // power
+  const byH=Object.fromEntries(S.map(s=>[s.host,s]));
+  h+=`<div class="section">전원 <span class="hint">BMC 측정 · 최대치 = BMC가 기록한 최대 소비전력 · 220 V 기준</span></div><div class="grid2">`;
+  D.racks.forEach(r=>{const hs=r.hosts.filter(x=>byH[x]), cap=r.circuits.reduce((a,b)=>a+b,0)*220, nw=hs.reduce((a,x)=>a+(byH[x].power||0),0), pk=hs.reduce((a,x)=>a+(byH[x].peak||0),0);
+    h+=`<div class="card rack"><div class="rk"><h3>${r.name}</h3><span class="badge">${r.circuits.map(a=>a+"A").join(" + ")} · ${(cap/1000).toFixed(1)} kW</span></div>
+     <div class="note">${esc(r.note)}${r.hosts.includes("NAS")?" · NAS 포함":""}</div>
+     <div class="rbar" title="최대치 합"><i class="pk" style="width:${Math.min(100,pk/cap*100)}%"></i><i class="nw" style="width:${Math.min(100,nw/cap*100)}%"></i></div>
+     <div class="note" style="display:flex;justify-content:space-between"><span>지금 ${kW(nw)} · 최대치 합 ${kW(pk)}</span><span>${Math.round(pk/cap*100)}%</span></div>
+     <div class="rows">${hs.map(x=>{const s=byH[x],on=s.psu.filter(p=>p.ok).length;return `<div class="rr"><b>${x}</b><span class="note" style="margin:0">${esc(s.psuSpec)}</span>
+       <span class="num">${kW(s.power)}<small>지금</small></span><span class="num">${kW(s.peak)}<small>최대</small></span>
+       <span></span><span class="psu" style="grid-column:2/-1;justify-content:flex-start">${s.psu.map(p=>`<i class="${p.ok?"":"off"}" title="${esc(p.psu+" "+p.status)}"></i>`).join("")}<span>PSU ${on}/${s.psu.length} 연결</span></span></div>`;}).join("")}
+     ${r.circuits.includes(20)&&byH.MIV2?`<div class="note" style="margin-top:4px">20A 회로 (MIV2 단독): 최대 ${kW(byH.MIV2.peak)} / 4.40 kW · <span class="${byH.MIV2.peak/4400>.8?"diff":""}">${Math.round(byH.MIV2.peak/4400*100)}%</span></div>`:""}</div></div>`;});
+  h+=`</div>`;
+  // NAS + switch
+  const N=D.nas, W=D.switch;
+  const raid=N.mdFailed?`<span class="diff">디스크 ${N.mdFailed}개 고장</span>`:`정상 ${N.mdActive}/${N.mdActive}${N.sync!=null?` · 동기화 ${(N.sync*100).toFixed(1)}%`:""}`;
+  h+=`<div class="grid2" style="margin-top:18px">
+   <div class="card"><h3>NAS</h3><dl class="kv"><dt>모델</dt><dd>${esc(N.model)}</dd><dt>CPU · 메모리</dt><dd>${esc(N.cpu)} · ${ramT(N.ram)}</dd><dt>OS</dt><dd>${esc(N.os)} <small>커널 ${esc(N.kernel)}</small></dd>
+     <dt>디스크</dt><dd>${esc(N.disks)}</dd><dt>${esc(N.raid)}</dt><dd>${raid}</dd><dt>용량</dt><dd>${TB(N.used)} / ${TB(N.size)} TB 사용</dd><dt>네트워크</dt><dd>${esc(N.links)}</dd><dt>가동</dt><dd>${days(N.boot)} <small>${fmtDT(N.boot)} 부팅</small></dd></dl></div>
+   <div class="card"><h3>스위치 · 네트워크</h3><dl class="kv"><dt>모델</dt><dd>${esc(W.model)}</dd><dt>펌웨어</dt><dd>${esc(W.firmware)}</dd><dt>포트</dt><dd>${W.used} / ${W.ports} 사용 · 1 Gbps</dd>
+     <dt>쓰지 말 것</dt><dd>${W.badPorts.map(b=>`<b>${b.port}번</b> <small>${esc(b.why)}</small>`).join("<br>")}</dd><dt>상위 연결</dt><dd>${esc(W.uplink)}</dd><dt>관리 화면</dt><dd>${esc(W.mgmt)}</dd>
+     <dt>가동</dt><dd>${W.boot?days(W.boot):"–"} ${W.boot?`<small>${fmtDT(W.boot)} 재부팅</small>`:""}</dd></dl></div></div>`;
+  // accounts
+  const H=S.map(s=>s.host);
+  h+=`<div class="section">계정 <span class="hint">● 계정 + ~/nas 연결 · ○ 계정만 · – 없음</span></div>
+   <div class="card" style="overflow-x:auto"><table class="mx"><thead><tr><th>사람</th>${H.map(x=>`<th><span class="lg">MIV</span>${x.slice(3)}</th>`).join("")}<th>서버</th></tr></thead><tbody>
+   ${D.accounts.map(a=>{const us=[...new Set(Object.values(a.hosts).map(v=>v.user))].filter(u=>u!==a.person);
+     return `<tr><td><div class="who"><span class="av">${avatar(a.person)}</span><span>${esc(a.person)}${us.length?`<small>서버 계정 ${esc(us.join(", "))}</small>`:""}</span></div></td>
+     ${H.map(x=>{const v=a.hosts[x];return `<td>${v?`<span class="dotc ${v.nas?"":"o"}" title="${esc(v.user)}"></span>`:`<span class="dotn">–</span>`}</td>`;}).join("")}<td><b>${Object.keys(a.hosts).length}</b></td></tr>`;}).join("")}
+   </tbody></table></div>`;
+  // change log
+  const EC={boot:"--warn",net:"--s3",sw:"--accent"};
+  h+=`<div class="section">변경 기록 <span class="hint">최근 30일 · 재부팅, 스위치 포트, 드라이버·Docker·커널 변경</span></div>
+   <div class="card"><div class="tl">${D.events.length?D.events.map(e=>`<div class="ev"><div class="t">${fmtDT(e.t)}</div><span class="m" style="background:${css(EC[e.kind]||"--accent")}"></span><div class="d"><b>${esc(e.title)}</b>${e.detail?`<small>${esc(e.detail)}</small>`:""}</div></div>`).join(""):`<div class="note">기록 없음</div>`}</div></div>`;
+  h+=`<div class="foot"><span>사양 확인 · ${fmtDT(now)} 기준</span></div>`;
   return h;
 }
 
@@ -676,11 +797,11 @@ function renderNet(D){
 
 /* ---------- routing / refresh ---------- */
 let timer=null;
-const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net)$/);return m?m[1]:null;};
+const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net|specs)$/);return m?m[1]:null;};
 const SB=supabase.createClient("https://ckupdoujxtwtanelkptf.supabase.co","sb_publishable_c9wRocuISy1wb3EoK_QoaQ_byQl8s3A");
 const ROW={"1h":100,"24h":110,"7d":120};
 async function fetchData(host){
-  const id=host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
+  const id=host==="specs"?140:host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
   const {data,error}=await SB.from("disk_snapshot").select("servers,updated_at").eq("id",id).maybeSingle();
   if(error){ if(/JWT|auth/i.test(error.message)){showLogin();} throw new Error(error.message); }
   if(!data) throw new Error("데이터 없음");
@@ -692,9 +813,9 @@ function paint(host,D,enter){
   for(const k in CH) delete CH[k];
   const v=$("#view");
   v.classList.toggle("enter",enter&&!reduce);
-  v.innerHTML=host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
+  v.innerHTML=host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
   v.querySelectorAll(".card, .section, header").forEach((c,i)=>c.style.setProperty("--i",Math.min(i,18)));
-  const hn=host==="net"?"네트워크":host; document.title=host?`${hn} · MIV Lab`:"MIV Lab";
+  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host; document.title=host?`${hn} · MIV Lab`:"MIV Lab";
   const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Lab"; b.classList.toggle("link",!!host);
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
