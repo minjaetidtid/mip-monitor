@@ -557,16 +557,19 @@ function renderSpecs(D){
   h+=`<div class="section">전원 <span class="hint">BMC 측정 · 최대치 = BMC가 기록한 최대 소비전력 · 220 V 기준</span></div><div class="grid2">`;
   D.racks.forEach(r=>{const groups=r.groups||[{label:r.note,circuits:r.circuits,hosts:r.hosts}];
     const all=groups.flatMap(g=>g.circuits), cap=all.reduce((a,b)=>a+b,0)*220;
-    h+=`<div class="card rack"><div class="rk"><h3>${r.name}</h3><span class="badge">${all.map(a=>a+"A").join(" + ")} · ${(cap/1000).toFixed(1)} kW</span></div>`;
-    groups.forEach((g,gi)=>{const hs=g.hosts.filter(x=>byH[x]), gc=g.circuits.reduce((a,b)=>a+b,0)*220, nw=hs.reduce((a,x)=>a+(byH[x].power||0),0), pk=hs.reduce((a,x)=>a+(byH[x].peak||0),0), pct=pk/gc*100;
-      h+=`<div class="rgrp" style="${gi?"margin-top:18px;padding-top:16px;border-top:1px solid var(--sep)":"margin-top:10px"}">
-       <div class="rk"><b style="font-size:15px">${esc(g.label)}</b><span class="note" style="margin:0">${(gc/1000).toFixed(1)} kW${g.hosts.includes("NAS")?" · NAS 포함":""}</span></div>
-       <div class="rbar"><i class="pk" style="width:${Math.min(100,pct)}%"></i><i class="nw" style="width:${Math.min(100,nw/gc*100)}%"></i></div>
-       <div class="note" style="display:flex;justify-content:space-between"><span>지금 ${kW(nw)} · 최대치 합 ${kW(pk)}</span><span class="${pct>=80?"diff":""}">${Math.round(pct)}%</span></div>
-       <div class="rows">${hs.map(x=>{const s=byH[x],on=s.psu.filter(p=>p.ok).length;return `<div class="rr"><b>${x}</b><span class="note" style="margin:0">${esc(s.psuSpec)}</span>
+    const circ=[]; groups.forEach(g=>{const hs=g.hosts.filter(x=>byH[x]), n=g.circuits.length, nw=hs.reduce((a,x)=>a+(byH[x].power||0),0), pk=hs.reduce((a,x)=>a+(byH[x].peak||0),0);
+      g.circuits.forEach((a,k)=>circ.push({amp:a,cap:a*220,nw:nw/n,pk:pk/n,hosts:g.hosts,est:n>1,k,n}));});
+    let c30=0;
+    h+=`<div class="card rack"><div class="rk"><h3>${r.name}</h3><span class="badge">회로 ${circ.length}개 · ${(cap/1000).toFixed(1)} kW</span></div>`;
+    circ.forEach((c,ci)=>{const pct=c.pk/c.cap*100, nm=c.n>1?`${c.amp}A 회로 ${++c30}`:`${c.amp}A 회로`;
+      h+=`<div style="margin-top:${ci?14:12}px"><div class="rk"><b style="font-size:15px">${nm}</b><span class="note" style="margin:0">${c.hosts.join(" · ")}</span></div>
+       <div class="rbar"><i class="pk" style="width:${Math.min(100,pct)}%"></i><i class="nw" style="width:${Math.min(100,c.nw/c.cap*100)}%"></i></div>
+       <div class="note" style="display:flex;justify-content:space-between"><span>${c.est?"약 ":""}지금 ${kW(c.nw)} · 최대 ${kW(c.pk)} / ${(c.cap/1000).toFixed(1)} kW</span><span class="${pct>=80?"diff":""}">${Math.round(pct)}%</span></div></div>`;});
+    if(circ.some(c=>c.est)) h+=`<div class="note" style="margin-top:8px">30A 두 회로는 부하를 반씩 나눈 추정치</div>`;
+    const hs=groups.flatMap(g=>g.hosts).filter(x=>byH[x]);
+    h+=`<div class="rows" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--sep)">${hs.map(x=>{const s=byH[x],on=s.psu.filter(p=>p.ok).length;return `<div class="rr"><b>${x}</b><span class="note" style="margin:0">${esc(s.psuSpec)}</span>
          <span class="num">${kW(s.power)}<small>지금</small></span><span class="num">${kW(s.peak)}<small>최대</small></span>
          <span></span><span class="psu" style="grid-column:2/-1;justify-content:flex-start">${s.psu.map(p=>`<i class="${p.ok?"":"off"}" title="${esc(p.psu+" "+p.status)}"></i>`).join("")}<span>PSU ${on}/${s.psu.length} 연결</span></span></div>`;}).join("")}</div></div>`;});
-    h+=`</div>`;});
   h+=`</div>`;
   // NAS + switch
   const N=D.nas, W=D.switch;
