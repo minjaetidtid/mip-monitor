@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
-<title>MIV Lab</title>
+<title>MIV Server Monitor</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -342,7 +342,7 @@ body.locked .wrap{display:none}
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
-  <div class="topbar" id="topbar"><div class="tb-left"><a class="brand" id="brand" href="#/">MIV Lab</a><div class="live tb-live"><span class="dot"></span><span class="livetxt">실시간</span></div></div><a class="logout" href="#" id="logout">로그아웃</a></div>
+  <div class="topbar" id="topbar"><div class="tb-left"><a class="brand" id="brand" href="#/">MIV Server Monitor</a><div class="live tb-live"><span class="dot"></span><span class="livetxt">실시간</span></div></div><a class="logout" href="#" id="logout">로그아웃</a></div>
   <div class="err" id="err"></div>
   <div class="stale" id="stale"></div>
   <div id="view"></div>
@@ -350,7 +350,7 @@ body.locked .wrap{display:none}
 <div class="tip" id="tip"></div>
 <div id="login"><main class="lcard">
   <div class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-  <h1>MIV Lab</h1><div class="lsub">서버 · GPU 모니터링</div>
+  <h1>MIV Server Monitor</h1><div class="lsub">서버 · GPU 모니터링</div>
   <form id="lform" autocomplete="on">
     <div class="field"><input id="luser" name="email" type="email" placeholder=" " autocomplete="username" required><label for="luser">아이디 (이메일)</label></div>
     <div class="field"><input id="lpw" name="password" type="password" placeholder=" " autocomplete="current-password" required><label for="lpw">비밀번호</label></div>
@@ -471,7 +471,7 @@ function renderOverview(D){
   const warnDisks=D.servers.filter(s=>s.disk>=80).length;
   const ok=upN===D.servers.length&&missing===0;
   const now=new Date(D.now*1000);
-  let h=`<header><div><div class="titlerow"><h1>MIV Lab</h1><div class="live chip"><span class="dot"></span><span class="livetxt"></span></div></div><div class="sub">${now.toLocaleDateString("ko-KR",{month:"long",day:"numeric",weekday:"long",timeZone:"Asia/Seoul"})} · ${now.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Seoul"})} 기준 · 30초마다 갱신</div></div>
+  let h=`<header><div><div class="titlerow"><h1>MIV Server Monitor</h1><div class="live chip"><span class="dot"></span><span class="livetxt"></span></div></div><div class="sub">${now.toLocaleDateString("ko-KR",{month:"long",day:"numeric",weekday:"long",timeZone:"Asia/Seoul"})} · ${now.toLocaleTimeString("ko-KR",{hour:"numeric",minute:"2-digit",timeZone:"Asia/Seoul"})} 기준 · 30초마다 갱신</div></div>
    <div class="pills"><div class="pill"><span class="dot" style="background:${ok?css("--good"):css("--crit")}"></span>${ok?"서버 · GPU 정상":`${upN<D.servers.length?`✕ 서버 ${D.servers.length-upN}대 응답 없음 `:""}${missing?`✕ GPU ${missing}장 누락`:""}`}</div>
    ${warnDisks?`<div class="pill" style="color:${css("--warn")}">⚠ 루트 디스크 80% 이상 ${warnDisks}대</div>`:""}</div></header>`;
   h+=`<div class="grid4 kpi">
@@ -512,7 +512,7 @@ function renderOverview(D){
   h+=`<div class="card"><div class="label">사용자별 GPU · 지금</div>
      ${D.users.length?`<div class="ulist">${top.map(u=>`<div class="urow2">${avatar(u.owner)}<div class="n">${esc(ownerName(u.owner))}<small>${u.hosts.join(", ")} · ${GiB(u.mem)} GB</small></div><div class="v">${u.gpus}장</div></div>`).join("")}
      ${rest>0?`<div class="note">외 ${rest}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">지금 GPU를 쓰는 사람이 없어요</div>`}</div></div>`;
-  h+=`<div class="foot"><a href="#/specs">사양 확인 ›</a><span>MIV Lab 모니터링 · NAS</span></div>`;
+  h+=`<div class="foot"><a href="#/specs">사양 확인 ›</a><span>MIV Server Monitor · NAS</span></div>`;
   return h;
 }
 
@@ -527,7 +527,7 @@ function renderSpecs(D){
   const pNow=S.reduce((a,s)=>a+(s.power||0),0), pPk=S.reduce((a,s)=>a+(s.peak||0),0), types=new Set(S.map(s=>s.gpu)).size;
   const psuOff=S.filter(s=>s.psu.some(p=>!p.ok));
   const ramT=b=>b>=1e12?(b/1099511627776).toFixed(1)+" TB":Math.round(b/1073741824)+" GB";
-  let h=`<div><a class="back" href="#/">‹ MIV Lab</a>
+  let h=`<div><a class="back" href="#/">‹ MIV Server Monitor</a>
    <header style="margin-top:14px"><div><div class="titlerow"><h1>사양 확인</h1></div>
    <div class="sub">서버 ${S.length}대 · 전원 · NAS · 스위치 · 계정 · 1시간마다 갱신</div></div>
    <div class="pills"><div class="pill"><span class="dot" style="background:${css("--good")}"></span>드라이버 ${new Set(S.map(s=>s.driver)).size}종 · CUDA ${[...new Set(S.map(s=>s.cuda))].sort().join(", ")}</div></div></header></div>
@@ -607,7 +607,7 @@ function renderDetail(D){
   const root=D.filesystems.find(f=>f.mount==="/")||{size:0,avail:0};
   const fsPct=root.size?(1-root.avail/root.size)*100:0, fc=statusCls(fsPct);
   const others=D.filesystems.filter(f=>f.mount!=="/");
-  let h=`<div style="view-transition-name:srv-${D.host}"><a class="back" href="#/">‹ MIV Lab</a>
+  let h=`<div style="view-transition-name:srv-${D.host}"><a class="back" href="#/">‹ MIV Server Monitor</a>
    <header style="margin-top:14px"><div><div class="titlerow"><h1 style="view-transition-name:ttl-${D.host}">${D.host}</h1><div class="live chip"><span class="dot"></span><span class="livetxt"></span></div></div><div class="sub">${esc(D.model)} × ${D.expected} · CPU ${D.cores}코어 · RAM ${Math.round(D.memTotal/1073741824)} GB · 가동 ${Math.floor(D.uptime/86400)}일</div></div>
    <div class="pills"><div class="pill"><span class="dot" style="background:${D.up==1?css("--good"):css("--crit")}"></span>${D.up==1?"정상":"응답 없음"} · 30초마다 갱신</div></div></header></div>`;
   const card=(k,v,u,n,p,c)=>`<div class="card"><div class="label">${k}</div>
@@ -739,7 +739,7 @@ function renderNet(D){
   const inner=L.reduce((a,l)=>a+l.rx,0), busiest=[...L].sort((a,b)=>(b.rx+b.tx)-(a.rx+a.tx))[0];
   const issues=(L.length-upN)+flaps.length+slow.length;
   const now=new Date(D.now*1000);
-  let h=`<div><a class="back" href="#/">‹ MIV Lab</a>
+  let h=`<div><a class="back" href="#/">‹ MIV Server Monitor</a>
    <header style="margin-top:14px"><div><div class="titlerow"><h1>네트워크</h1><div class="live chip"><span class="dot"></span><span class="livetxt"></span></div></div>
    <div class="sub">GS724T 스위치 · 서버 ${L.length-1}대 + NAS · 30초마다 갱신</div></div>
    <div class="pills"><div class="pill"><span class="dot" style="background:${issues?css("--warn"):css("--good")}"></span>${issues?`⚠ 링크 ${issues}개 주의`:"모든 링크 정상"}</div></div></header></div>`;
@@ -822,8 +822,8 @@ function paint(host,D,enter){
   v.classList.toggle("enter",enter&&!reduce);
   v.innerHTML=host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
   v.querySelectorAll(".card, .section, header").forEach((c,i)=>c.style.setProperty("--i",Math.min(i,18)));
-  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host; document.title=host?`${hn} · MIV Lab`:"MIV Lab";
-  const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Lab"; b.classList.toggle("link",!!host);
+  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host; document.title=host?`${hn} · MIV Server Monitor`:"MIV Server Monitor";
+  const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Server Monitor"; b.classList.toggle("link",!!host);
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{curRange=b.dataset.range;load(true);});
