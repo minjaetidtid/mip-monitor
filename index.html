@@ -591,14 +591,14 @@ function renderSpecs(D){
   // change log
   const EC={boot:"--warn",net:"--s3",sw:"--accent"};
   h+=`<div class="section">변경 기록 <span class="hint">최근 30일 · 재부팅, 스위치 포트, 드라이버·Docker·커널 변경</span></div>
-   <div class="card"><div class="tl">${D.events.length?D.events.map(e=>`<div class="ev"><div class="t">${fmtDT(e.t)}</div><span class="m" style="background:${css(EC[e.kind]||"--accent")}"></span><div class="d"><b>${esc(e.title)}</b>${e.detail?`<small>${esc(e.detail)}</small>`:""}</div></div>`).join(""):`<div class="note">기록 없음</div>`}</div></div>`;
+   <div class="card xp ${EXP.ev?"open":""}" data-xp="ev"><div class="tl">${D.events.length?D.events.map((e,i)=>`<div class="ev${i>=4?" extra":""}" ${i>=4?`style="--j:${i-4}"`:""}><div class="t">${fmtDT(e.t)}</div><span class="m" style="background:${css(EC[e.kind]||"--accent")}"></span><div class="d"><b>${esc(e.title)}</b>${e.detail?`<small>${esc(e.detail)}</small>`:""}</div></div>`).join(""):`<div class="note">기록 없음</div>`}</div>${moreBtn(D.events.length-4,"기록")}</div>`;
   h+=`<div class="foot"><span>사양 확인 · ${fmtDT(now)} 기준</span></div>`;
   return h;
 }
 
 /* ---------- server detail ---------- */
 let curRange="1h";
-const EXP={cont:false,disk:false};
+const EXP={cont:false,disk:false,ev:false};
 const moreBtn=(n,unit)=>n>0?`<button class="more" type="button"><span class="mo">${unit} ${n}개 더 보기</span><span class="mc">접기</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`:"";
 function renderDetail(D){
   const cpuNow=["user","system","iowait"].reduce((a,m)=>{const s=D.cpu[m];return a+(s&&s.v.length?s.v[s.v.length-1]:0)},0);
@@ -873,7 +873,7 @@ function backFace(host,model){return `<h2>${esc(host==="net"?"네트워크":host
 async function flipOpen(a){
   const host=a.getAttribute("href").slice(2), r=a.getBoundingClientRect();
   const model=host==="net"?"GS724T · 서버 7대 + NAS":(a.querySelector(".model")?.textContent||"");
-  clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=false;
+  clearTimeout(timer); curRange="1h"; EXP.cont=EXP.disk=EXP.ev=false;
   const f=makeFlip(r,cloneCard(a),backFace(host,model));
   a.style.visibility="hidden"; $("#view").classList.add("dim");
   FLIP={to:host,f,pre:fetchData(host).catch(e=>{throw e;})}; FLIP.pre.catch(()=>{});
@@ -909,7 +909,7 @@ $("#view").addEventListener("click",e=>{
   const s=e.target.closest("a.srv"); if(s){e.preventDefault();flipOpen(s);return;}
   const b=e.target.closest("a.back"); if(b&&route()){e.preventDefault();flipClose();}
 });
-addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=false;}load(true);});
+addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=EXP.ev=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=EXP.ev=false;}load(true);});
 addEventListener("scroll",()=>$("#topbar").classList.toggle("scrolled",scrollY>60),{passive:true});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>load(false));
 function showLogin(){clearTimeout(timer);document.body.classList.add("locked");$("#login").classList.add("show");setTimeout(()=>$("#luser").focus(),50);}
