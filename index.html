@@ -520,8 +520,9 @@ function renderOverview(D){
 function renderSpecs(D){
   const S=D.servers, now=D.now, kW=w=>w==null?"–":(w/1000).toFixed(w>=10000?1:2)+" kW";
   const days=t=>{const d=Math.floor((now-t)/86400);return d<1?`${Math.max(1,Math.round((now-t)/3600))}시간`:`${d}일`;};
-  const mode=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.entries(c).sort((x,y)=>y[1]-x[1])[0]?.[0];};
-  const drvM=mode(S.filter(s=>s.driver).map(s=>s.driver.split(".")[0])), dockM=mode(S.map(s=>(s.docker||"").split(".")[0]));
+  // only flag versions that are genuinely old: driver < 535 (CUDA < 12.2), Docker < 24, Ubuntu < 20.04
+  const oldDrv=s=>s.driver&&parseInt(s.driver)<535, oldDock=s=>s.docker&&parseInt(s.docker)<24,
+    oldOS=s=>{const m=/Ubuntu (\d+)\.(\d+)/.exec(s.os);return m&&(+m[1]*100+ +m[2])<2004;};
   const gpuN=S.reduce((a,s)=>a+s.gpuN,0), vram=S.reduce((a,s)=>a+s.gpuN*s.vram,0), thr=S.reduce((a,s)=>a+s.threads,0), ram=S.reduce((a,s)=>a+s.ram,0);
   const pNow=S.reduce((a,s)=>a+(s.power||0),0), pPk=S.reduce((a,s)=>a+(s.peak||0),0), types=new Set(S.map(s=>s.gpu)).size;
   const psuOff=S.filter(s=>s.psu.some(p=>!p.ok));
@@ -537,20 +538,20 @@ function renderSpecs(D){
    <div class="card hero"><div><div class="label">전력 · 지금</div><div class="big">${(pNow/1000).toFixed(1)}<small>kW</small></div><div class="note">서버별 최대치 합 ${(pPk/1000).toFixed(1)} kW</div></div></div>
   </div>`;
   const fsTxt=s=>s.fs.map(f=>`${f.mount} ${TB(f.size)} TB`).join(" · ");
-  const drv=s=>`<span class="${s.driver.split(".")[0]!==drvM?"diff":""}">${esc(s.driver)}</span><small>CUDA ${esc(s.cuda)}</small>`;
+  const drv=s=>`<span class="${oldDrv(s)?"diff":""}">${esc(s.driver)}</span><small>CUDA ${esc(s.cuda)}</small>`;
   const cpuTxt=s=>`${s.sockets>1?s.sockets+" × ":""}${esc(s.cpu.replace("AMD ",""))}`;
-  h+=`<div class="section">서버 <span class="hint">다른 서버와 버전이 다르면 주황색</span></div>
+  h+=`<div class="section">서버 <span class="hint">너무 오래된 버전만 주황색 · 드라이버 535 미만 · Docker 24 미만 · Ubuntu 20.04 미만</span></div>
    <div class="card spec-wrap" style="overflow-x:auto"><table class="spec"><thead><tr><th>서버</th><th>GPU</th><th>CPU · 메모리</th><th>디스크</th><th>OS</th><th>NVIDIA 드라이버</th><th>Docker</th><th>가동</th></tr></thead><tbody>
    ${S.map(s=>`<tr><td><span class="hn">${s.host}</span><small>${esc(s.model)}</small></td>
      <td><b>${esc(s.gpu)} × ${s.gpuN}</b><small>${Math.round(s.vram/1073741824)} GB · 합계 ${Math.round(s.gpuN*s.vram/1073741824)} GB</small></td>
      <td>${cpuTxt(s)}<small>${s.cores}코어 ${s.threads!==s.cores?`· ${s.threads}스레드 `:""}· RAM ${ramT(s.ram)}</small></td>
-     <td>${s.fs.map(f=>`${esc(f.mount)} ${TB(f.size)} TB`).join("<br>")}</td><td>${esc(s.os.replace(" LTS",""))}<small>커널 ${esc(s.kernel.replace("-generic",""))}</small></td>
-     <td>${drv(s)}</td><td><span class="${(s.docker||"").split(".")[0]!==dockM?"diff":""}">${esc(s.docker)}</span></td><td>${days(s.boot)}<small>${fmtDT(s.boot)} 부팅</small></td></tr>`).join("")}
+     <td>${s.fs.map(f=>`${esc(f.mount)} ${TB(f.size)} TB`).join("<br>")}</td><td><span class="${oldOS(s)?"diff":""}">${esc(s.os.replace(" LTS",""))}</span><small>커널 ${esc(s.kernel.replace("-generic",""))}</small></td>
+     <td>${drv(s)}</td><td><span class="${oldDock(s)?"diff":""}">${esc(s.docker)}</span></td><td>${days(s.boot)}<small>${fmtDT(s.boot)} 부팅</small></td></tr>`).join("")}
    </tbody></table></div>
    <div class="scards">${S.map(s=>`<div class="card"><h3>${s.host}<span class="badge">가동 ${days(s.boot)}</span></h3><dl class="kv">
      <dt>모델</dt><dd>${esc(s.model)}</dd><dt>GPU</dt><dd>${esc(s.gpu)} × ${s.gpuN} · ${Math.round(s.vram/1073741824)} GB</dd>
      <dt>CPU</dt><dd>${cpuTxt(s)} · ${s.cores}코어</dd><dt>메모리</dt><dd>${ramT(s.ram)}</dd><dt>디스크</dt><dd>${esc(fsTxt(s))}</dd>
-     <dt>OS</dt><dd>${esc(s.os.replace(" LTS",""))}</dd><dt>드라이버</dt><dd><span class="${s.driver.split(".")[0]!==drvM?"diff":""}">${esc(s.driver)} · CUDA ${esc(s.cuda)}</span></dd><dt>Docker</dt><dd>${esc(s.docker)}</dd></dl></div>`).join("")}</div>`;
+     <dt>OS</dt><dd class="${oldOS(s)?"diff":""}">${esc(s.os.replace(" LTS",""))}</dd><dt>드라이버</dt><dd><span class="${oldDrv(s)?"diff":""}">${esc(s.driver)} · CUDA ${esc(s.cuda)}</span></dd><dt>Docker</dt><dd class="${oldDock(s)?"diff":""}">${esc(s.docker)}</dd></dl></div>`).join("")}</div>`;
   // power
   const byH=Object.fromEntries(S.map(s=>[s.host,s]));
   h+=`<div class="section">전원 <span class="hint">BMC 측정 · 최대치 = BMC가 기록한 최대 소비전력 · 220 V 기준</span></div><div class="grid2">`;
