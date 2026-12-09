@@ -707,10 +707,20 @@ function printerCard(P){
     ${P.online?`${prToner(P,"ovp")}
     <div class="inuse" style="margin-top:12px">스캐너 <b>${esc(PR_SCAN[P.scanner]||P.scanner||"—")}</b> · 급지대 ${esc(PR_ADF[P.adf]||P.adf||"—")} · 용지 ${esc(prMedia(P.media))}</div>`:`<div class="note" style="margin-top:12px">프린터에 연결되지 않아요 (절전 중이거나 꺼짐)</div>`}
     <div class="go" style="margin-top:10px">자세히 ›</div></a>`;}
+const PRN={all:null,show:10,loading:false};
+async function prnMore(host,D){
+  if(PRN.loading)return;
+  const H=D.hist||{}, have=(H.jobs||[]).length;
+  if(!PRN.all&&PRN.show+50>have){PRN.loading=true;paint(host,D,false);
+    try{const r=await SB.from("disk_snapshot").select("servers").eq("id",162).maybeSingle();PRN.all=(r.data&&r.data.servers&&r.data.servers.jobs)||[];}catch(e){PRN.all=[];}
+    PRN.loading=false;}
+  PRN.show+=50; if(route()===host)paint(host,D,false);}
 function renderPrinter(P){
   const H=P.hist||{}, C=H.counters||{}, cv=k=>{const e=Object.entries(C).find(([n])=>n.startsWith(k+":"));return e?e[1]:null;};
   const kpi=(k,v,n)=>`<div class="card"><div class="label">${k}</div><div class="big mid">${v==null?"—":v.toLocaleString("ko-KR")}<small>장</small></div><div class="note">${n}</div></div>`;
-  const jobs=H.jobs||[];
+  const recent=H.jobs||[], seen=new Set(recent.map(j=>j.key));
+  const list=PRN.all?recent.concat(PRN.all.filter(j=>!seen.has(j.key))):recent;
+  const total=Math.max(H.total||0,list.length);
   let h=`<div><a class="back" href="#/">‹ MIV Server Monitor</a>
    <header style="margin-top:14px"><div><div class="titlerow"><h1>프린터</h1>${prPill(P)}</div>
    <div class="sub">Canon MF745C/746C · ${esc(P.host||"")} · 펌웨어 ${esc(P.fw||"—")} · 1분마다 갱신</div></div></header></div>
@@ -724,10 +734,10 @@ function renderPrinter(P){
    <div class="section">누적 카운터 <span class="hint">${H.counters_at?fmtDT(H.counters_at)+" 기준":"아직 없음"}</span></div>
    <div class="grid4 kpi">${kpi("총 출력",cv("101"),"복사 + 인쇄 합계")}${kpi("흑백",cv("108"),"흑백 합계")}${kpi("컬러",cv("402"),"복사 + 인쇄 풀컬러")}${kpi("양면",cv("114"),"양면 합계")}</div>
    ${H.rui_ok===false?`<div class="err" style="display:block;margin-top:14px">리모트 UI에서 카운터·작업 이력을 읽지 못했어요 (${esc(H.rui_error||"")})</div>`:""}
-   <div class="card xp ${EXP.prn?"open":""}" data-xp="prn" style="margin-top:18px"><h3 style="margin-bottom:6px">최근 작업</h3>
-   ${jobs.length?`<div class="tscroll"><table class="utab"><thead><tr><th>종류</th><th>시작</th><th>결과</th><th class="hm">사용자</th><th class="hm">파일명</th><th class="num">페이지</th></tr></thead><tbody>
-   ${jobs.slice(0,100).map((j,i)=>`<tr class="${i>=8?"extra":""}" style="--j:${i-8}"><td>${esc(j.kind||"")}</td><td>${esc(j.start||"")}</td><td>${esc(j.result||"")}</td><td class="hm">${esc(j.user||"—")}</td><td class="hm">${esc(j.file||"—")}</td><td class="num">${esc(j.pages??"—")}</td></tr>`).join("")}
-   </tbody></table></div>${moreBtn(Math.min(jobs.length,100)-8,"작업")}`:`<div class="note">아직 기록된 작업이 없어요</div>`}
+   <div class="card" style="margin-top:18px"><h3 style="margin-bottom:6px">최근 작업 <span class="hint" style="font-weight:400">${total}건 중 ${Math.min(PRN.show,list.length)}건</span></h3>
+   ${list.length?`<div class="tscroll"><table class="utab"><thead><tr><th>종류</th><th>시작</th><th>결과</th><th class="hm">사용자</th><th class="hm">파일명</th><th class="num">페이지</th></tr></thead><tbody>
+   ${list.slice(0,PRN.show).map(j=>`<tr><td>${esc(j.kind||"")}</td><td>${esc(j.start||"")}</td><td>${esc(j.result||"")}</td><td class="hm">${esc(j.user||"—")}</td><td class="hm">${esc(j.file||"—")}</td><td class="num">${esc(j.pages??"—")}</td></tr>`).join("")}
+   </tbody></table></div>${PRN.show<total?`<button class="more" type="button" data-prnmore ${PRN.loading?"disabled":""}><span>${PRN.loading?"불러오는 중…":`이전 작업 더 보기 (${Math.min(50,total-PRN.show)}건)`}</span></button>`:""}`:`<div class="note">아직 기록된 작업이 없어요</div>`}
    <div class="note" style="margin-top:10px">프린터에는 최근 기록만 남아서 NAS가 5분마다 읽어 쌓아요 · 사용자명은 PC 인쇄에만 남아요 · 12/09 공장 초기화 이전 기록 없음</div></div>
    <div class="foot"><span>프린터 · ${fmtDT(P.now)} 기준</span></div>`;
   return h;}
@@ -966,6 +976,7 @@ function paint(host,D,enter){
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
   document.querySelectorAll("[data-range]").forEach(b=>b.onclick=()=>{curRange=b.dataset.range;load(true);});
+  document.querySelectorAll("[data-prnmore]").forEach(b=>b.onclick=()=>prnMore(host,D));
   document.querySelectorAll("[data-uper]").forEach(b=>b.onclick=()=>{UPER=b.dataset.uper;EXP.use=false;paint(host,D,false);});
   document.querySelectorAll("[data-ucard]").forEach(b=>b.onclick=()=>{UCARD=b.dataset.ucard;load(false);});
   document.querySelectorAll(".xp .more").forEach(b=>b.onclick=()=>{const c=b.closest(".xp"),k=c.dataset.xp;EXP[k]=!EXP[k];c.classList.toggle("open",EXP[k]);
@@ -1050,7 +1061,7 @@ $("#view").addEventListener("click",e=>{
   const s=e.target.closest("a.srv"); if(s){e.preventDefault();flipOpen(s);return;}
   const b=e.target.closest("a.back"); if(b&&route()){e.preventDefault();flipClose();}
 });
-addEventListener("hashchange",()=>{if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}load(true);});
+addEventListener("hashchange",()=>{if(route()!=="printer"){PRN.all=null;PRN.show=10;PRN.loading=false;}if(FLIP&&!FLIP.ready)return;if(!FLIP){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}else if(FLIP.to===null&&FLIP.back){curRange="1h";EXP.cont=EXP.disk=EXP.ev=EXP.use=false;}load(true);});
 addEventListener("scroll",()=>$("#topbar").classList.toggle("scrolled",scrollY>60),{passive:true});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>load(false));
 function showLogin(){clearTimeout(timer);document.body.classList.add("locked");$("#login").classList.add("show");setTimeout(()=>$("#luser").focus(),50);}
