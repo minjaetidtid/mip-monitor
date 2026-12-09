@@ -527,6 +527,7 @@ function renderOverview(D){
      ${tp.length?`<div class="ulist">${tp.map(u=>`<div class="urow2">${uAvatar(U,u.p)}<div class="n">${esc(ownerName(u.p))}<small>${u.hosts.slice(0,2).join(", ")} · 실사용 ${u.held?Math.round(u.active/u.held*100):0}%</small></div><div class="v">${fmtH(u.held)}<small>GPU·시간</small></div></div>`).join("")}
      ${U.people.length>5?`<div class="note">외 ${U.people.length-5}명</div>`:""}</div>`:`<div class="note" style="margin-top:14px">아직 기록이 없어요</div>`}<a class="ulink" href="#/usage">GPU 사용 기록 ›</a></div></div>`;
   }
+  if(D.printer) h+=printerCard(D.printer);
   h+=`<div class="foot"><a href="#/specs">사양 확인 ›</a><span>MIV Server Monitor · NAS</span></div>`;
   return h;
 }
@@ -684,6 +685,52 @@ function renderUsage(D){
    <div class="foot"><span>GPU 사용 기록 · ${fmtDT(D.now)} 기준</span></div>`;
   return h;
 }
+
+/* ---------- printer (rows 160/161) ---------- */
+const PR_STATE={idle:"대기",processing:"작업 중",stopped:"정지"};
+const PR_SCAN={Idle:"대기",Processing:"스캔 중",Testing:"점검 중",Stopped:"정지",Down:"꺼짐"};
+const PR_ADF={ScannerAdfEmpty:"원고 없음",ScannerAdfLoaded:"원고 있음",ScannerAdfJam:"원고 걸림",ScannerAdfDoorOpen:"덮개 열림",ScannerAdfProcessing:"급지 중"};
+const PR_REASON=r=>{const m={"media-empty":"용지 없음","media-needed":"용지 필요","media-jam":"용지 걸림","toner-low":"토너 부족","toner-empty":"토너 없음","marker-supply-low":"토너 부족","marker-supply-empty":"토너 없음","door-open":"덮개 열림","cover-open":"덮개 열림","paused":"일시 정지","offline":"오프라인","input-tray-missing":"용지함 빠짐","output-area-full":"배지함 가득 참"};
+  const k=r.replace(/-(report|warning|error)$/,"");return m[k]||r;};
+const prMedia=a=>(a||[]).map(m=>{const x=String(m).match(/^iso_(a\d|b\d)_/i)||String(m).match(/^na_(letter|legal)_/i);return x?x[1].toUpperCase():m;}).join(", ")||"—";
+const prUp=s=>s==null?"—":s>=86400?`${Math.floor(s/86400)}일 ${Math.floor(s%86400/3600)}시간`:s>=3600?`${Math.floor(s/3600)}시간 ${Math.floor(s%3600/60)}분`:`${Math.floor(s/60)}분`;
+function prToner(P,key){
+  return `<div class="metrics">${(P.toner||[]).map(t=>{const lv=t.level==null||t.level<0?null:t.level,low=lv!=null&&lv<=15;
+    return `<div class="m ${low?"warn":""}" data-tip="${esc(`<div class="t">${esc(t.full||t.name)}</div><div class="r"><span>잔량</span><span>${lv==null?"알 수 없음":lv+"%"}</span></div>`)}"><span class="k"><span class="sw" style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${esc(t.color)};box-shadow:0 0 0 1px var(--track)"></span>${esc(t.name)}</span><span class="bar"><i data-k="${key}:${t.name}" data-w="${lv||0}" style="width:${PREV[`${key}:${t.name}`]??0}%;background:${low?css("--warn"):esc(t.color)}"></i></span><span class="v">${low?"⚠ ":""}${lv==null?"—":num(`${key}:${t.name}:v`,lv)+"%"}</span></div>`;}).join("")}</div>`;}
+function prPill(P){
+  const stale=P.age!=null&&P.age>300, on=P.online&&!stale, rs=(P.reasons||[]).filter(r=>!/^none$/.test(r));
+  return `<div class="state"><span class="dot" style="background:${on?(rs.length?css("--warn"):css("--good")):css("--crit")}"></span>${!on?(stale?"정보 없음":"응답 없음"):rs.length?"⚠ "+esc(rs.map(PR_REASON).join(", ")):esc(PR_STATE[P.state]||P.state||"?")}</div>`;}
+function printerCard(P){
+  return `<div class="section">프린터 <span class="hint">카드를 누르면 카운터 · 작업 이력</span></div>
+   <a class="card click" href="#/printer" style="display:block">
+    <div class="srvhead"><div><h3>프린터</h3><div class="model">Canon MF745C/746C · ${esc(P.host||"")}</div></div>${prPill(P)}</div>
+    ${P.online?`${prToner(P,"ovp")}
+    <div class="inuse" style="margin-top:12px">스캐너 <b>${esc(PR_SCAN[P.scanner]||P.scanner||"—")}</b> · 급지대 ${esc(PR_ADF[P.adf]||P.adf||"—")} · 용지 ${esc(prMedia(P.media))}</div>`:`<div class="note" style="margin-top:12px">프린터에 연결되지 않아요 (절전 중이거나 꺼짐)</div>`}
+    <div class="go" style="margin-top:10px">자세히 ›</div></a>`;}
+function renderPrinter(P){
+  const H=P.hist||{}, C=H.counters||{}, cv=k=>{const e=Object.entries(C).find(([n])=>n.startsWith(k+":"));return e?e[1]:null;};
+  const kpi=(k,v,n)=>`<div class="card"><div class="label">${k}</div><div class="big mid">${v==null?"—":v.toLocaleString("ko-KR")}<small>장</small></div><div class="note">${n}</div></div>`;
+  const jobs=H.jobs||[];
+  let h=`<div><a class="back" href="#/">‹ MIV Server Monitor</a>
+   <header style="margin-top:14px"><div><div class="titlerow"><h1>프린터</h1>${prPill(P)}</div>
+   <div class="sub">Canon MF745C/746C · ${esc(P.host||"")} · 펌웨어 ${esc(P.fw||"—")} · 1분마다 갱신</div></div></header></div>
+   <div class="section">상태</div>
+   <div class="grid4 kpi">
+    <div class="card"><div class="label">프린터</div><div class="big mid">${esc(P.online?(PR_STATE[P.state]||P.state||"?"):"응답 없음")}</div><div class="note">${P.online?`켜진 지 ${prUp(P.uptime)} · 응답 ${P.ping_ms??"—"} ms`:"절전 중이거나 꺼져 있어요"}</div></div>
+    <div class="card"><div class="label">스캐너</div><div class="big mid">${esc(PR_SCAN[P.scanner]||P.scanner||"—")}</div><div class="note">급지대 ${esc(PR_ADF[P.adf]||P.adf||"—")}</div></div>
+    <div class="card"><div class="label">용지</div><div class="big mid">${esc(prMedia(P.media))}</div><div class="note">급지된 용지 크기</div></div>
+    <div class="card"><div class="label">에러</div><div class="big mid">${(H.errors||[]).length}<small>건</small></div><div class="note">${(H.errors||[]).length?esc((H.errors[0].text||Object.values(H.errors[0]).join(" "))):"에러 없음"}</div></div></div>
+   <div class="card" style="margin-top:18px"><h3 style="margin-bottom:6px">토너 잔량</h3>${prToner(P,"prp")}<div class="note" style="margin-top:8px">15% 이하이면 ⚠ 표시</div></div>
+   <div class="section">누적 카운터 <span class="hint">${H.counters_at?fmtDT(H.counters_at)+" 기준":"아직 없음"}</span></div>
+   <div class="grid4 kpi">${kpi("총 출력",cv("101"),"복사 + 인쇄 합계")}${kpi("흑백",cv("108"),"흑백 합계")}${kpi("컬러",cv("402"),"복사 + 인쇄 풀컬러")}${kpi("양면",cv("114"),"양면 합계")}</div>
+   ${H.rui_ok===false?`<div class="err" style="display:block;margin-top:14px">리모트 UI에서 카운터·작업 이력을 읽지 못했어요 (${esc(H.rui_error||"")})</div>`:""}
+   <div class="card xp ${EXP.prn?"open":""}" data-xp="prn" style="margin-top:18px"><h3 style="margin-bottom:6px">최근 작업</h3>
+   ${jobs.length?`<div class="tscroll"><table class="utab"><thead><tr><th>종류</th><th>시작</th><th>결과</th><th class="hm">사용자</th><th class="hm">파일명</th><th class="num">페이지</th></tr></thead><tbody>
+   ${jobs.slice(0,100).map((j,i)=>`<tr class="${i>=8?"extra":""}" style="--j:${i-8}"><td>${esc(j.kind||"")}</td><td>${esc(j.start||"")}</td><td>${esc(j.result||"")}</td><td class="hm">${esc(j.user||"—")}</td><td class="hm">${esc(j.file||"—")}</td><td class="num">${esc(j.pages??"—")}</td></tr>`).join("")}
+   </tbody></table></div>${moreBtn(Math.min(jobs.length,100)-8,"작업")}`:`<div class="note">아직 기록된 작업이 없어요</div>`}
+   <div class="note" style="margin-top:10px">프린터에는 최근 기록만 남아서 NAS가 5분마다 읽어 쌓아요 · 사용자명은 PC 인쇄에만 남아요 · 12/09 공장 초기화 이전 기록 없음</div></div>
+   <div class="foot"><span>프린터 · ${fmtDT(P.now)} 기준</span></div>`;
+  return h;}
 
 /* ---------- server detail ---------- */
 let curRange="1h";
@@ -893,26 +940,28 @@ function renderNet(D){
 
 /* ---------- routing / refresh ---------- */
 let timer=null;
-const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net|specs|usage)$/);return m?m[1]:null;};
+const route=()=>{const m=location.hash.match(/^#\/(MIV[1-7]|net|specs|usage|printer)$/);return m?m[1]:null;};
 const SB=supabase.createClient("https://ckupdoujxtwtanelkptf.supabase.co","sb_publishable_c9wRocuISy1wb3EoK_QoaQ_byQl8s3A");
 const ROW={"1h":100,"24h":110,"7d":120};
 async function fetchData(host){
-  const id=host==="usage"?150:host==="specs"?140:host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
+  const id=host==="printer"?160:host==="usage"?150:host==="specs"?140:host==="net"?{"1h":130,"24h":131,"7d":132}[curRange]:host?ROW[curRange]+Number(host.slice(3)):100;
   const {data,error}=await SB.from("disk_snapshot").select("servers,updated_at").eq("id",id).maybeSingle();
   if(error){ if(/JWT|auth/i.test(error.message)){showLogin();} throw new Error(error.message); }
   if(!data) throw new Error("데이터 없음");
   const age=(Date.now()-Date.parse(data.updated_at))/1000, st=$("#stale");
   const lim=host==="usage"?900:curRange==="7d"&&host?2400:curRange==="24h"&&host?600:180;
   if(age>lim){st.textContent=`⚠ 최근 ${Math.round(age/60)}분 동안 NAS에서 새 데이터가 오지 않았어요 (마지막: ${fmtDT(Date.parse(data.updated_at)/1000)})`;st.style.display="block";} else st.style.display="none";
+  if(host==="printer"){const r=await SB.from("disk_snapshot").select("servers").eq("id",161).maybeSingle();data.servers.hist=r.data?r.data.servers:null;}
+  if(!host){try{const r=await SB.from("disk_snapshot").select("servers,updated_at").eq("id",160).maybeSingle();if(r.data){data.servers.printer=r.data.servers;data.servers.printer.age=(Date.now()-Date.parse(r.data.updated_at))/1000;}}catch(e){}}
   if(!host&&UCARD!=="now"){const r=await SB.from("disk_snapshot").select("servers").eq("id",150).maybeSingle();if(r.data)data.servers.usage=r.data.servers;}
   return data.servers;}
 function paint(host,D,enter){
   for(const k in CH) delete CH[k];
   const v=$("#view");
   v.classList.toggle("enter",enter&&!reduce);
-  v.innerHTML=host==='usage'?renderUsage(D):host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
+  v.innerHTML=host==='printer'?renderPrinter(D):host==='usage'?renderUsage(D):host==='specs'?renderSpecs(D):host==='net'?renderNet(D):host?renderDetail(D):renderOverview(D);
   v.querySelectorAll(".card, .section, header").forEach((c,i)=>c.style.setProperty("--i",Math.min(i,18)));
-  const hn=host==="net"?"네트워크":host==="specs"?"사양 확인":host==="usage"?"GPU 사용 기록":host; document.title=host?`${hn} · MIV Server Monitor`:"MIV Server Monitor";
+  const hn=host==="printer"?"프린터":host==="net"?"네트워크":host==="specs"?"사양 확인":host==="usage"?"GPU 사용 기록":host; document.title=host?`${hn} · MIV Server Monitor`:"MIV Server Monitor";
   const b=$("#brand"); b.textContent=host?`‹ ${hn}`:"MIV Server Monitor"; b.classList.toggle("link",!!host);
   document.querySelectorAll(".livetxt").forEach(e=>e.textContent="실시간 · "+fmtTime(D.now));
   bindHover(); animateValues();
